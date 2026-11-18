@@ -482,11 +482,13 @@ fn the_command_line_on_another_kind_of_server() {
     // check on connect runs and the answer says the mode.
     // Nextcloud and ownCloud sign in as themselves (with an app password and `--user`: ownCloud
     // has no browser flow, and Nextcloud's Login Flow can't be driven headless; its state machine
-    // is tested against a scripted server); the rest as "another WebDAV server".
+    // is tested against a scripted server); OpenCloud as itself with an app token and `--user`
+    // (its only sign-in); the rest as "another WebDAV server".
     let dav = server.base().url().to_owned();
     let kind_word = match server.kind {
         kind::Kind::Nextcloud => "nextcloud",
         kind::Kind::Owncloud => "owncloud",
+        kind::Kind::Opencloud => "opencloud",
         _ => "webdav",
     };
     let address = if server.has_profile() { server.url.clone() } else { dav.clone() };
@@ -517,6 +519,13 @@ fn the_command_line_on_another_kind_of_server() {
     assert!(!check["checks"].as_array().unwrap().is_empty(), "{check}");
     if server.mode == Mode::DownloadOnly {
         assert!(check["refused_because"].is_null(), "download only isn't a refusal: {check}");
+    }
+    // OpenCloud: download only whatever was measured, and the table says why (§ 16, Q1).
+    let known = check["checks"].as_array().unwrap().iter().find(|c| c["check"] == "Known about this kind of server").map(|c| c["result"].to_string());
+    if server.kind == kind::Kind::Opencloud {
+        assert!(known.as_deref().is_some_and(|k| k.contains("download only at most")), "{check}");
+    } else {
+        assert_eq!(known, None, "only a profile with a ceiling adds that row: {check}");
     }
 
     // Not available on this server: exit code 10, kind `unsupported`, for everything only
@@ -552,6 +561,13 @@ fn the_command_line_on_another_kind_of_server() {
     // app password these requests use.
     let mut cloud = kind::Dav::new(&server);
     cloud.delete(&format!(".craftcloud/versions/{base}"), true);
+    if server.kind == kind::Kind::Opencloud {
+        for (key, original, is_folder) in server.opencloud_trash().unwrap_or_default() {
+            if original == base || original.starts_with(&format!("{base}/")) {
+                server.purge_opencloud_trash_item(&key, is_folder);
+            }
+        }
+    }
     // Signing out forgets the app password; on Nextcloud it is deleted on the server too (ownCloud
     // has no call for it: the person revokes it in Settings › Security).
     let out = env.ok(&["logout"]);

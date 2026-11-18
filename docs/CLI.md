@@ -224,7 +224,18 @@ ownCloud's versions by file id (a restore reads the version and writes it over t
 as a version), and `trash rm` and `trash empty` delete from ownCloud's trash bin for good, as on Nextcloud. ownCloud also reuses a file's
 version tag within one second, so every upload carries its SHA1 checksum, which ownCloud checks on receipt, and is
 read back. Storage use is WebDAV's quota property. `logout` forgets the app password here and says where to revoke
-it on the server. OpenCloud gets its profile in a later pull request; until then `--kind opencloud` is refused.
+it on the server.
+
+**OpenCloud** has its own profile, and gets **download only**: `craftcloud login cloud.example.org --kind opencloud
+--user NAME` signs in with an app token you make in OpenCloud's web UI (Account › App Tokens › New; from
+`CRAFTCLOUD_APP_PASSWORD` or a prompt, never an argument; it works with OpenCloud's defaults, nothing for an admin
+to switch on, and your account password never reaches CraftCloud). The sync folder is your personal space; the
+check on connect runs there and the mode is download only whatever it measures, since OpenCloud's write guards
+don't hold when two clients write at once ([WEBDAV-STORAGE.md § 16](WEBDAV-STORAGE.md), Q1; `server check`'s
+last row, "Known about this kind of server", says so): files come down, changes made here stay here, and every
+command that writes answers "not available on this server" (code 10). `trash ls` shows the space's own trash and
+`versions` its versions by file id; `logout` forgets the token, which stays valid until you revoke it on the same
+page. Without `--kind`, a server whose `status.php` says OpenCloud is signed in to as one.
 
 ### Server administration (owners and admins)
 
@@ -363,7 +374,7 @@ exits 0 when the run ended up to date (with or without `waiting`), 3 when signed
 | `versions … restore` | the restored version's fields, with `path` and `restored` (its `stamp`) |
 | `open` | `{"opened": local path}`, with `"with": "chooser"` when Windows had no app for the file's type and showed its "Open with" dialog instead |
 | `server info` | `{"server", "craftcloud", "version", "public_url", "web_apps", "initialized", "signed_in_as", "role"}` |
-| `server check` | `{"server", "kind": "oxicloud" \| "webdav" \| "nextcloud" \| "owncloud", "mode": "two_way" \| "download_only" \| "refused", "measured", "checks": [{"check", "result"}]}` (`measured`: `false` when the capabilities are known for the kind of server rather than probed; `checks`: one row per capability, in plain words). On another WebDAV server also `"server_version"`, `"checked_at"`, `"refused_because"` and `"steps": [{"step", "number", "what", "result", "ok"}]`, one per step of the check |
+| `server check` | `{"server", "kind": "oxicloud" \| "webdav" \| "nextcloud" \| "owncloud" \| "opencloud", "mode": "two_way" \| "download_only" \| "refused", "measured", "checks": [{"check", "result"}]}` (`measured`: `false` when the capabilities are known for the kind of server rather than probed; `checks`: one row per capability, in plain words). On another WebDAV server also `"server_version"`, `"checked_at"`, `"refused_because"` and `"steps": [{"step", "number", "what", "result", "ok"}]`, one per step of the check |
 | `server users ls` | `[{"username", "email", "role", "active", "used_bytes", "quota_bytes", "last_login_at", "id"}]` |
 | `server settings` | `{"web_apps", "disabled_apps", "bundled_apps"}` |
 
