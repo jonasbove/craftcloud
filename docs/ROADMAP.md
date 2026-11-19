@@ -842,6 +842,7 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 | 2026-11-18 | minor | M9 pull request 5: the live suite against Nextcloud, ownCloud, OpenCloud, `rclone serve webdav` and Apache `mod_dav` (`CRAFTCLOUD_TEST_KIND`, `tests/other-servers/`); the OxiCloud suite unchanged. |
 | 2026-11-18 | minor | M9 pull request 6: the Nextcloud profile (Login Flow v2, its trash and versions after the check's round trips, the checksum check on every write, Q13), behind the opt-in; OxiCloud syncs as before. |
 | 2026-11-18 | minor | M9 pull request 8: the OpenCloud profile (an app token from its web UI, the personal space, its trash and versions, download only whatever the check measures: a profile's ceiling on the mode, Q1), behind the opt-in; OxiCloud syncs as before. |
+| 2026-11-19 | minor | M9 pull request 9: CI's `other-servers` job runs that suite against the five servers on changes to the sync, the storage drivers or the live tests, nightly and by hand; nothing changes for a person. |
 | 2026-11-22 | minor | Start at login from the Flatpak, through the Background portal. |
 | 2026-11-26 | minor | M9 pull request 10: the desktop's choice of server and what the check found, behind the opt-in; CraftCloud's own server as before. |
 | 2026-11-29 | minor | M8: the server image built by Nix from the same parts as the NixOS services, as a trial beside the Dockerfile. |
