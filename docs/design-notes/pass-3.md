@@ -81,3 +81,17 @@ Texts that § 10 and § 11 don't give, written for these frames:
   show the screens with it on.
 - **The WebDAV form shows no error state** (an `http://` address that isn't this computer, a wrong
   password). Those come with the build.
+
+## Decided (maintainer, 2026-11-22)
+
+The frames are approved, with these picks:
+
+1. **A DOWNLOAD ONLY badge in the header,** after the status text. The tray keeps the words.
+2. **The badge is amber** (warn).
+3. **The new wording stands as drawn** (the ten texts above).
+4. **"Sync now" keeps its name** under download only.
+5. **The address leaves the Account panel** and is said once, in Settings › Server. The
+   `v2-desktop-settings-server` frames were redrawn.
+6. **No more frames:** the refused server's "What was checked" (its steps and the reason),
+   Settings › Server under download only and the forms' error states are settled in the rendered
+   shots of the build.

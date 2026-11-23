@@ -357,7 +357,7 @@ def settings_server(d, name, x, y, light=False):
     a = vstack(d, body, "Left", 0, 0, cw, gap=14)
     b = vstack(d, body, "Right", 0, 0, cw, gap=14)
     p = panel(d, a, "Account", cw)
-    facts(d, p, (("Server", HOST), ("User", "John Doe · john")))
+    facts(d, p, (("User", "John Doe · john"),))  # the address is in the Server panel
     r, slot = v2.row(d, p, "This device", 200)
     i = d.inst("Input", slot, props={"Value": "Studio"}, name="Device name")
     d.set(i, sizingH="fill")

@@ -123,7 +123,7 @@ What each screen shows:
     icon has four looks: up to date, syncing, paused (also signed out and mass delete, whose menu still says Pause
     syncing) and error (also offline and folder missing).
 - **Servers** (`tools/v2_servers.py`; the desktop client on a server that isn't CraftCloud's own,
-  [docs/WEBDAV-STORAGE.md](../docs/WEBDAV-STORAGE.md) § 10 and § 11; frames for approval, not built yet):
+  [docs/WEBDAV-STORAGE.md](../docs/WEBDAV-STORAGE.md) § 10 and § 11):
   - **Connect, found:** the Connect sheet as it is, the FOUND badge with "Nextcloud 31 at cloud.example.org", a note
     on the way on, the link "Another kind of server" (accent_ink, underlined), and the primary SIGN IN IN THE BROWSER.
   - **The picker:** KIND OF SERVER over a hairline list, rows 40: the name (Body 14 Medium), a FOUND badge on the
@@ -140,7 +140,7 @@ What each screen shows:
     state. The tray menu is the OS's, so its status line ends with "· Download only". Activity's headline reads
     "Everything is *downloaded*." and files that stay here are listed once with a NOT SYNCED badge (muted).
   - **Settings › Server:** a panel under Account: KIND, ADDRESS, MODE, LAST CHECK, then WHAT WAS CHECKED,
-    CHECK AGAIN and OPEN IN THE BROWSER.
+    CHECK AGAIN and OPEN IN THE BROWSER. Account keeps the user and the device; the address is said once, here.
   - **What was checked:** a sheet (window − 64 × window − 48) with the mode as a badge in the hero, a meta line
     (when, how many checks, the mode), a note on where the check writes, and a scrolling list, rows 32: the check
     (Body 13, 352 wide) and what the server did (Small 12 muted), in the words of `core::storage::probe::checks`.
