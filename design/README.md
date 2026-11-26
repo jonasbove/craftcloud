@@ -145,6 +145,13 @@ What each screen shows:
     (when, how many checks, the mode), a note on where the check writes, and a scrolling list, rows 32: the check
     (Body 13, 352 wide) and what the server did (Small 12 muted), in the words of `core::storage::probe::checks`.
     CHECK AGAIN left, DONE right. The buttons on the two panels open the same sheet.
+  - **Built** (M9 pull request 10, `crates/ui-egui/src/desktop/servers.rs`; shots from `desktop/server_tests.rs`
+    `scenes()`): as drawn, with craft-ui's buttons (above). The settled-in-the-build states: the refused server's
+    "What was checked" lists the steps that ran (Step / What the server did) under the reason; Settings › Server
+    under download only shows the mode as the amber badge with the panel's sentence under it; the forms' errors are
+    one red line under the fields; the check while it runs is a sheet "Checking the server" with the step and a
+    meter. The picker shows CraftCloud, Nextcloud and Other WebDAV server until the ownCloud and OpenCloud profiles
+    land, so `v2-desktop-connect-app-password` and `-app-token` have no screen yet. The last check is said in UTC.
 - **Single sign-on** (page v2 · Single sign-on):
   - **Admin › Server › Single sign-on** (below the web apps, `admin.rs` `sso_ui`): the state badge, two columns
     (button name, issuer URL, client ID, client secret masked / scopes, admin groups and the Off/On rows for
@@ -217,7 +224,10 @@ your browser, Choose what to sync) the push buttons are craft-libs' craft-ui `Bu
 primary and secondary variants, sizes, Inter labels as written and its icons (`crates/ui-egui/src/framework.rs`).
 CraftCloud's palette, or the chosen colour theme, reaches them through the craft theme it pins. CraftCloud is moving
 to craft-libs' design rather than restyling craft-ui; bringing the FigCraft design in `design/` in line with
-craft-libs and craft-ui is a follow-up. Every other button, and the whole web frontend, is still `chrome::button`.
+craft-libs and craft-ui is a follow-up. The screens built from the **v2 · Servers** frames (the Connect sheet's
+"Another kind of server", the forms, the check and its panels, What was checked, and the buttons of Settings › Server)
+use the same craft-ui buttons, so they differ from the frames there: labels as written instead of upper-case mono,
+and no right arrow. Every other button, and the whole web frontend, is still `chrome::button`.
 
 ## App names (`Apps` string variables)
 

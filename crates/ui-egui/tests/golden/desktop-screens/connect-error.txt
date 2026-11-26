@@ -1,0 +1,47 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+GenericContainer |  |  | 
+Status | Not connected | Not connected | 846,24 90x16
+TextRun |  | Not connected | 846,24 90x16
+GenericContainer |  |  | 
+Label |  | NOT CONNECTED | 28,608 106x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 184,148 44x44
+GenericContainer |  |  | 
+Label |  | Connect to CraftCloud | 242,148 255x28
+TextRun |  | Connect to CraftCloud | 242,148 254x28
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | STEP 1 OF 3 | 242,181 89x14
+GenericContainer |  |  | 
+Label |  | · | 341,181 7x14
+Label |  | SERVER | 358,181 48x14
+GenericContainer |  |  | 
+Label |  | 03 | 737,155 39x34
+Label |  | 02 | 698,155 39x34
+Label |  | 01 Server | 602,155 97x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | SERVER ADDRESS | 184,238 114x14
+GenericContainer |  |  | 
+TextInput | SERVER ADDRESS | cloud.example.org | 184,260 592x34
+TextRun |  | cloud.example.org | 194,268 122x17
+Label |  | Include http:// or https://. Your admin has it, or the web app's home page. | 184,302 415x15
+TextRun |  | Include http:// or https://. Your admin has it, or the web app's home page. | 184,302 414x15
+Label |  | That address answers, but it isn't a CraftCloud server. | 184,333 330x16
+TextRun |  | That address answers, but it isn't a CraftCloud server. | 184,333 330x16
+GenericContainer |  |  | 
+Button | Quit |  | 184,467 34x24
+GenericContainer |  |  | 
+Button | Continue |  | 715,467 61x24
+Status |  |  | 

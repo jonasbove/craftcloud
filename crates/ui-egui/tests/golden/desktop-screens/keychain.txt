@@ -1,0 +1,20 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+GenericContainer |  |  | 
+Status | Starting… | Starting… | 877,24 59x16
+TextRun |  | Starting… | 877,24 59x16
+GenericContainer |  |  | 
+Label |  | STARTING · CLOUD.EXAMPLE.ORG | 28,608 229x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | OPENING THE SYSTEM KEYCHAIN… | 365,291 229x14
+Label |  | If it asks to be unlocked, unlock it to carry on. | 341,319 279x16
+TextRun |  | If it asks to be unlocked, unlock it to carry on. | 341,319 279x16
+Status |  |  | 

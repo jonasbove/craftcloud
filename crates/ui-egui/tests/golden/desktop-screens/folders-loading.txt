@@ -1,0 +1,34 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+Tab | ACTIVITY |  | 181,20 80x24
+Tab | FOLDERS |  | 265,20 72x24
+Tab | SETTINGS |  | 341,20 80x24
+GenericContainer |  |  | 
+Status | Up to date | Up to date | 872,24 64x16
+TextRun |  | Up to date | 872,24 64x16
+GenericContainer |  |  | 
+Label |  | SYNCED 2 MIN AGO · CLOUD.EXAMPLE.ORG | 28,608 295x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Button | Refresh the folder list |  | 32,80 34x34 | disabled
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ~/CRAFTCLOUD | 76,90 97x14
+GenericContainer |  |  | 
+Label |  | · | 183,90 7x14
+Label |  | 1,574 FILES HERE | 200,90 130x14
+GenericContainer |  |  | 
+Button | APPLY |  | 836,80 92x34 | disabled
+Button | REVERT |  | 750,80 78x34 | disabled
+ComboBox | Sort: Name | Name | 592,80 150x34
+Label |  | SORT | 552,90 31x14
+Label |  | LOADING THE CLOUD FOLDERS… | 32,136 213x14
+Status |  |  | 

@@ -4,14 +4,18 @@
 
 mod activity;
 mod folders;
+mod servers;
 mod settings;
 mod signin;
 
 use craftcloud_core::ServerUrl;
 use craftcloud_core::api::auth::{self, DevicePoll, DeviceStart, Me, Tokens};
 use craftcloud_core::api::dav::{self, Entry};
+use craftcloud_core::connect::{Ask, Effect, Event, Flow, News, Secret, Stage};
 use craftcloud_core::http::{HttpRequest, Method};
-use craftcloud_core::sync::{Appearance, ClientSettings, ConflictCopy, Keep, SyncPlan, SyncProgress, SyncState};
+use craftcloud_core::storage::Mode;
+use craftcloud_core::storage::probe::StoredCheck;
+use craftcloud_core::sync::{Appearance, ClientSettings, ConflictCopy, Keep, Storage, SyncPlan, SyncProgress, SyncState};
 use craftcloud_core::update::NewVersion;
 use egui::{Color32, Ui};
 
@@ -95,6 +99,33 @@ pub trait DesktopHost: Backend {
     /// A newer CraftCloud release, when the update check (Settings › Check for updates) found one.
     fn new_version(&self) -> Option<NewVersion> {
         None
+    }
+
+    // --- Other kinds of server (docs/WEBDAV-STORAGE.md § 11). Every default does nothing, so a
+    // host without them (and a build without the opt-in) shows nothing new. ---
+
+    /// Whether other kinds of server are switched on (the opt-in of § 16). `false`: the window
+    /// draws nothing of them and never asks.
+    fn other_servers(&self) -> bool {
+        false
+    }
+    /// Starts `ask` on a thread of its own and returns at once; whatever was under way is given
+    /// up. The answers come through [`DesktopHost::news`].
+    fn ask(&mut self, _ask: Ask) {}
+    /// What the job under way has to say since the last look.
+    fn news(&mut self) -> Vec<News> {
+        Vec::new()
+    }
+    /// Gives up the job under way: it keeps nothing and says nothing more.
+    fn cancel_ask(&mut self) {}
+    /// The check on connect last run or read, for the panels and Settings › Server.
+    fn server_check(&self) -> Option<StoredCheck> {
+        None
+    }
+    /// Saves these settings (their sign-in is in the keychain already) and syncs another kind of
+    /// server with them. `first`: the folder was chosen just now, so it is made.
+    fn start_other(&mut self, _settings: &ClientSettings, _first: bool) -> Result<(), String> {
+        Err("this client can't sync with this kind of server".into())
     }
 }
 
@@ -188,7 +219,25 @@ enum Screen {
         /// The local folder is being typed in.
         changing: bool,
     },
+    /// Another kind of server, between the address and the folders: what was found, the picker,
+    /// a form, its browser sign-in, the check and its panels ([`Flow::stage`] says which).
+    Server,
     Main(Tab),
+}
+
+/// What is typed into the forms for other kinds of server.
+#[derive(Default)]
+struct ServerForm {
+    /// The server's address, as on the Connect sheet (the picker shows it again).
+    server: String,
+    /// The WebDAV address ("Other WebDAV server" only).
+    address: String,
+    user: String,
+    /// An app or WebDAV password: handed to the host on CONTINUE and cleared as soon as the
+    /// sign-in is kept.
+    secret: String,
+    /// The first field took the focus when the form opened.
+    focused: bool,
 }
 
 pub struct DesktopApp<H: DesktopHost> {
@@ -227,6 +276,25 @@ pub struct DesktopApp<H: DesktopHost> {
     http_fallback: Option<ServerUrl>,
     /// The saved sign-in's tokens were refreshed once already (a second "expired" means it's over).
     refreshed: bool,
+    /// Another kind of server: where the person is between the address and the folders.
+    flow: Flow,
+    form: ServerForm,
+    /// Signed in to another kind of server with an app password (in the keychain; the window
+    /// never holds it): the login name.
+    app_user: Option<String>,
+    /// The address as it was typed and first tried, which detection asks about (the http://
+    /// fallback of an address typed without a scheme is CraftCloud's only).
+    typed: Option<ServerUrl>,
+    /// What to say when nothing known answers at the address.
+    not_found: Option<String>,
+    /// CraftCloud was picked by hand: the address is tried as CraftCloud's and nothing else.
+    craftcloud_only: bool,
+    /// The "What was checked" sheet is open.
+    checked_open: bool,
+    /// Settings' "Check again" runs: the step it is at.
+    rechecking: Option<String>,
+    /// The cloud's folders were asked of the host (another kind of server).
+    listing: bool,
 }
 
 /// Seconds to wait before asking who is signed in again after the first failed answer; each
@@ -357,6 +425,39 @@ impl<H: DesktopHost> DesktopApp<H> {
             device,
             http_fallback: None,
             refreshed: false,
+            flow: Flow::default(),
+            form: ServerForm::default(),
+            app_user: None,
+            typed: None,
+            not_found: None,
+            craftcloud_only: false,
+            checked_open: false,
+            rechecking: None,
+            listing: false,
+        }
+    }
+
+    /// The keychain's answer for another kind of server: the login name of the app password
+    /// saved there, or none. With a folder chosen the sync starts; without one (signed in by
+    /// `craftcloud login`) the server is checked first, then the folders are chosen.
+    pub fn keychain_answered_other(&mut self, user: Option<String>) {
+        if !self.wants_keychain() {
+            return;
+        }
+        let Some(user) = user else {
+            self.keychain_answered(None);
+            return;
+        };
+        self.app_user = Some(user);
+        self.flow = Flow::default();
+        if self.settings.local_folder.is_empty() {
+            let effect = self.flow.on(Event::Resume);
+            self.apply(effect);
+        } else {
+            match self.host.start_other(&self.settings.clone(), false) {
+                Ok(()) => self.screen = Screen::Main(Tab::Activity),
+                Err(e) => self.saved_sign_in_failed(e),
+            }
         }
     }
 
@@ -400,6 +501,9 @@ impl<H: DesktopHost> DesktopApp<H> {
         for (key, result) in self.net.receive(&mut answers) {
             self.on_answer(key, result);
         }
+        for news in self.host.news() {
+            self.on_news(news);
+        }
         self.tick(ui.ctx());
         let progress = self.host.progress();
         let t = Look::get(ui.ctx());
@@ -420,7 +524,8 @@ impl<H: DesktopHost> DesktopApp<H> {
             None => Vec::new(),
         };
         let (status, dot) = self.header_status(&progress, &t);
-        match desk::header(ui, header_rect, &nav, &status, dot) {
+        let badge = (tab.is_some() && download_only(&progress)).then_some(DOWNLOAD_ONLY);
+        match desk::header(ui, header_rect, &nav, &status, dot, badge) {
             Some(0) => self.go(Tab::Activity),
             Some(1) => self.go(Tab::Folders),
             Some(2) => self.overlay = Some(Overlay::Settings),
@@ -449,11 +554,17 @@ impl<H: DesktopHost> DesktopApp<H> {
             Screen::Connect(_) => self.connect_ui(ui, full),
             Screen::Browser { .. } => self.browser_ui(ui, full),
             Screen::Choose { .. } => self.choose_ui(ui, full),
+            Screen::Server => self.server_ui(ui, full),
             Screen::Main(_) => match self.overlay.clone() {
                 Some(Overlay::Settings) => self.settings_ui(ui, full, &progress),
                 Some(Overlay::Conflict(copy)) => self.conflict_ui(ui, full, &progress, &copy),
                 None => {}
             },
+        }
+        if self.checked_open {
+            // A sheet over another one: its own id, or both sheets' scroll areas share one state
+            // and flip each other's scroll bar every frame.
+            ui.push_id("what was checked", |ui| self.checked_ui(ui, full));
         }
     }
 
@@ -468,8 +579,9 @@ impl<H: DesktopHost> DesktopApp<H> {
 
     fn header_status(&self, p: &SyncProgress, t: &Look) -> (String, Color32) {
         match &self.screen {
-            Screen::Main(_) => status_line(p, t),
+            Screen::Main(_) => state_line(p, t),
             Screen::Choose { .. } => ("Signed in".into(), t.accent_ink),
+            Screen::Server if self.app_user.is_some() => ("Signed in".into(), t.accent_ink),
             Screen::Keychain => ("Starting…".into(), t.muted),
             _ => ("Not connected".into(), t.faint),
         }
@@ -479,6 +591,11 @@ impl<H: DesktopHost> DesktopApp<H> {
         let host = self.server.as_ref().map(host_of).unwrap_or_default();
         let lead = match &self.screen {
             Screen::Main(_) => match &p.state {
+                // Download only: nothing of this computer's goes up, so "synced" would say too much.
+                SyncState::UpToDate if download_only(p) => match p.last_synced {
+                    Some(at) => format!("Download only · checked for changes {}", ago(self.host.clock().unix - at)),
+                    None => "Download only".into(),
+                },
                 SyncState::UpToDate => match p.last_synced {
                     Some(at) => format!("Synced {}", ago(self.host.clock().unix - at)),
                     None => "Synced".into(),
@@ -490,7 +607,11 @@ impl<H: DesktopHost> DesktopApp<H> {
                 _ => "Waiting".into(),
             },
             Screen::Choose { .. } => {
-                let who = self.me.as_ref().map(|m| format!(" as {}", m.user.username)).unwrap_or_default();
+                let who = self.user_name().map(|u| format!(" as {u}")).unwrap_or_default();
+                format!("Signed in{who}")
+            }
+            Screen::Server if self.app_user.is_some() => {
+                let who = self.user_name().map(|u| format!(" as {u}")).unwrap_or_default();
                 format!("Signed in{who}")
             }
             Screen::Keychain => "Starting".into(),
@@ -527,7 +648,7 @@ impl<H: DesktopHost> DesktopApp<H> {
         }
         // An answer, a sync change and input each wake the window on their own (#3): a request
         // in flight is checked often, and an idle window repaints only for "Synced 2 min ago".
-        if self.net.is_busy() {
+        if self.net.is_busy() || self.flow.is_waiting() || self.rechecking.is_some() || self.listing {
             ctx.request_repaint_after(BUSY_TICK);
         } else if matches!(self.screen, Screen::Main(_)) {
             ctx.request_repaint_after(IDLE_TICK);
@@ -559,6 +680,8 @@ impl<H: DesktopHost> DesktopApp<H> {
                     && let Some(http) = self.http_fallback.take()
                 {
                     self.ask_config(http);
+                } else if key == Key::Config && self.looks_for_other_kinds() {
+                    self.look(e);
                 } else if key == Key::Me {
                     self.me = None;
                     self.me_failed();
@@ -578,8 +701,10 @@ impl<H: DesktopHost> DesktopApp<H> {
                     self.net.send(&mut self.host, Key::Authorize, req);
                 } else if let Some(http) = self.http_fallback.take() {
                     self.ask_config(http);
+                } else if self.looks_for_other_kinds() {
+                    self.look(NOT_CRAFTCLOUD.into());
                 } else {
-                    self.error = Some("That address answers, but it isn't a CraftCloud server.".into());
+                    self.error = Some(NOT_CRAFTCLOUD.into());
                 }
             }
             Key::Authorize => match auth::parse_device_authorize(&resp) {
@@ -615,22 +740,7 @@ impl<H: DesktopHost> DesktopApp<H> {
                 _ => self.saved_sign_in_failed("The saved sign-in has run out. Connect again.".into()),
             },
             Key::ListRoot => match dav::parse_list(&resp) {
-                Ok(entries) if matches!(self.screen, Screen::Main(_)) => {
-                    let mut folders = top_folders(&entries);
-                    // 0.1.0 kept a list of the folders that sync: turn it into the excluded ones.
-                    let names: Vec<String> = folders.iter().map(|(n, _)| n.clone()).collect();
-                    if let Some(next) = self.settings.migrate(&names) {
-                        match self.host.change_folders(&next) {
-                            Ok(()) => self.settings = next,
-                            Err(e) => self.error = Some(format!("Couldn't save: {e}")),
-                        }
-                    }
-                    // The Folders tab: tick what syncs now.
-                    for (name, on) in &mut folders {
-                        *on = craftcloud_core::sync::in_plan(&SyncPlan::from(&self.settings), name, true);
-                    }
-                    self.editing = Some(Choice { folders, root_files: self.settings.sync_root_files });
-                }
+                Ok(entries) if matches!(self.screen, Screen::Main(_)) => self.folders_listed(top_folders(&entries)),
                 Ok(entries) => {
                     let local = self.host.default_folder();
                     self.screen = Screen::Choose { choice: Choice { folders: top_folders(&entries), root_files: true }, local, changing: false };
@@ -649,6 +759,22 @@ impl<H: DesktopHost> DesktopApp<H> {
             }
             Key::Logout | Key::LogoutRefresh | Key::LogoutAgain => {}
         }
+    }
+
+    /// The cloud's top-level folders came, for the Folders tab: tick what syncs now.
+    fn folders_listed(&mut self, mut folders: Vec<(String, bool)>) {
+        // 0.1.0 kept a list of the folders that sync: turn it into the excluded ones.
+        let names: Vec<String> = folders.iter().map(|(n, _)| n.clone()).collect();
+        if let Some(next) = self.settings.migrate(&names) {
+            match self.host.change_folders(&next) {
+                Ok(()) => self.settings = next,
+                Err(e) => self.error = Some(format!("Couldn't save: {e}")),
+            }
+        }
+        for (name, on) in &mut folders {
+            *on = craftcloud_core::sync::in_plan(&SyncPlan::from(&self.settings), name, true);
+        }
+        self.editing = Some(Choice { folders, root_files: self.settings.sync_root_files });
     }
 
     /// The server's answers to ending the sign-in there. It is over here already; when the server
@@ -709,6 +835,10 @@ impl<H: DesktopHost> DesktopApp<H> {
             Ok(DevicePoll::Approved(tokens)) => {
                 let req = tokens.authorize(dav::list(self.server_ref(), ""));
                 let me = tokens.authorize(auth::me(self.server_ref()));
+                // CraftCloud's own sign-in: nothing of another kind of server stays with it.
+                self.app_user = None;
+                self.settings.storage = Storage::Oxicloud;
+                self.settings.dav_url.clear();
                 self.tokens = Some(tokens);
                 self.net.send(&mut self.host, Key::ListRoot, req);
                 self.net.send(&mut self.host, Key::Me, me);
@@ -736,6 +866,7 @@ impl<H: DesktopHost> DesktopApp<H> {
             _ => String::new(),
         };
         self.http_fallback = (!typed.contains("://") && !url.is_plain_http()).then(|| ServerUrl::parse(&format!("http://{typed}")).ok()).flatten();
+        self.typed = Some(url.clone());
         self.ask_config(url);
     }
 
@@ -750,6 +881,20 @@ impl<H: DesktopHost> DesktopApp<H> {
 
     fn begin_sync(&mut self) {
         let Screen::Choose { choice, local, .. } = &self.screen else { return };
+        if self.app_user.is_some() {
+            // Another kind of server: its sign-in is in the keychain already.
+            let mut next = choice.apply_to(&self.settings);
+            next.local_folder = local.trim().to_owned();
+            match self.host.start_other(&next, true) {
+                Ok(()) => {
+                    self.settings = next;
+                    self.error = None;
+                    self.screen = Screen::Main(Tab::Activity);
+                }
+                Err(e) => self.error = Some(format!("Couldn't start syncing: {e}")),
+            }
+            return;
+        }
         let Some(tokens) = self.tokens.clone() else { return };
         self.settings.local_folder = local.trim().to_owned();
         self.settings = choice.apply_to(&self.settings);
@@ -768,7 +913,14 @@ impl<H: DesktopHost> DesktopApp<H> {
         // The newest tokens: the sync refreshes them, and the logout names the session by them.
         let tokens = self.host.fresh_tokens().or_else(|| self.tokens.clone());
         let server = self.server.clone();
+        // An app password: Nextcloud's is ended on the server by the host; any other stays valid
+        // there until the person removes it, which the note says.
+        let app_password = self.app_user.is_some().then_some(self.settings.storage);
         self.sign_out();
+        if let Some(kind) = app_password {
+            self.note = (kind != Storage::Nextcloud).then(|| APP_PASSWORD_NOTE.to_owned());
+            return;
+        }
         if let (Some(tokens), Some(server)) = (tokens, server) {
             self.note = None;
             self.logout_refresh = Some(tokens.refresh_token.clone());
@@ -777,8 +929,15 @@ impl<H: DesktopHost> DesktopApp<H> {
     }
 
     fn sign_out(&mut self) {
+        self.host.cancel_ask();
         self.host.sign_out();
         self.tokens = None;
+        self.app_user = None;
+        self.flow = Flow::default();
+        self.form = ServerForm::default();
+        self.checked_open = false;
+        self.rechecking = None;
+        self.listing = false;
         self.me = None;
         self.me_asked_afresh();
         self.overlay = None;
@@ -789,6 +948,13 @@ impl<H: DesktopHost> DesktopApp<H> {
 
     /// Asks the cloud for its top-level folders (the Folders tab), once.
     fn list_root(&mut self) {
+        if self.app_user.is_some() {
+            if !std::mem::replace(&mut self.listing, true) {
+                self.error = None;
+                self.host.ask(Ask::Folders);
+            }
+            return;
+        }
         if self.net.is_waiting(&Key::ListRoot) {
             return;
         }
@@ -834,21 +1000,27 @@ fn ago(seconds: i64) -> String {
     }
 }
 
-/// The sync state in a few words, for the tray.
+/// What the header's badge and the tray's words say under download only.
+const DOWNLOAD_ONLY: &str = "Download only";
+/// What the Connect sheet says to an address that answers as nothing this client knows.
+const NOT_CRAFTCLOUD: &str = "That address answers, but it isn't a CraftCloud server.";
+/// Shown after SIGN OUT from a server signed in to with an app password the person made.
+const APP_PASSWORD_NOTE: &str = "Signed out on this computer. The app password stays valid on the server until you remove it there.";
+
+/// The sync state in a few words, for the tray: the OS draws its menu, so there download only is
+/// said in words after the state ("Up to date · Download only").
 pub fn status_text(p: &SyncProgress) -> String {
-    status_line(p, &Look::DARK).0
+    let words = state_line(p, &Look::DARK).0;
+    if download_only(p) { format!("{words} · {DOWNLOAD_ONLY}") } else { words }
+}
+
+/// Whether the sync is download only and running (docs/WEBDAV-STORAGE.md § 11): then the header
+/// shows the badge beside the state, and the tray the words, so nobody takes it for a two-way sync.
+fn download_only(p: &SyncProgress) -> bool {
+    p.mode == Some(Mode::DownloadOnly) && !matches!(p.state, SyncState::Idle | SyncState::SignedOut | SyncState::Failed(_) | SyncState::FolderMissing)
 }
 
 /// The header's status cell: a few words and the dot's colour (design frame `v2-desktop-states`).
-/// Under download only (docs/WEBDAV-STORAGE.md § 11) the words say so beside the state, so
-/// nobody takes it for a two-way sync.
-fn status_line(p: &SyncProgress, t: &Look) -> (String, Color32) {
-    let (words, colour) = state_line(p, t);
-    let download_only = p.mode == Some(craftcloud_core::storage::Mode::DownloadOnly)
-        && !matches!(p.state, SyncState::Idle | SyncState::SignedOut | SyncState::Failed(_) | SyncState::FolderMissing);
-    if download_only { (format!("{words} · Download only"), colour) } else { (words, colour) }
-}
-
 fn state_line(p: &SyncProgress, t: &Look) -> (String, Color32) {
     let conflicts = p.conflicts.len();
     match &p.state {
@@ -875,7 +1047,9 @@ fn state_line(p: &SyncProgress, t: &Look) -> (String, Color32) {
     }
 }
 
-#[cfg(all(test, feature = "shots"))]
+#[cfg(test)]
+mod server_tests;
+#[cfg(test)]
 mod shots;
 #[cfg(test)]
 mod tests;

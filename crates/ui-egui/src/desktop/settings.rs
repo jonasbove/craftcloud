@@ -49,6 +49,10 @@ impl<H: DesktopHost> DesktopApp<H> {
                     if wide {
                         ui.columns(2, |cols| {
                             self.account_panel(&mut cols[0], &mut picks);
+                            if self.host.other_servers() {
+                                cols[0].add_space(14.0);
+                                self.server_panel(&mut cols[0], p);
+                            }
                             self.computer_panel(&mut cols[1], p, &mut picks);
                             cols[1].add_space(14.0);
                             about_panel(&mut cols[1], new_version.as_ref(), &mut picks);
@@ -56,6 +60,10 @@ impl<H: DesktopHost> DesktopApp<H> {
                     } else {
                         self.account_panel(ui, &mut picks);
                         ui.add_space(14.0);
+                        if self.host.other_servers() {
+                            self.server_panel(ui, p);
+                            ui.add_space(14.0);
+                        }
                         self.computer_panel(ui, p, &mut picks);
                         ui.add_space(14.0);
                         about_panel(ui, new_version.as_ref(), &mut picks);
@@ -121,9 +129,11 @@ impl<H: DesktopHost> DesktopApp<H> {
     fn account_panel(&mut self, ui: &mut Ui, picks: &mut Picks) {
         let t = Look::get(ui.ctx());
         let host = self.server.as_ref().map(host_of).unwrap_or_default();
-        let user = self.me.as_ref().map_or_else(|| "…".to_owned(), |m| m.user.username.clone());
+        let user = self.user_name().unwrap_or_else(|| "…".to_owned());
+        // With other kinds of server switched on, the address is said once, in the Server panel.
+        let rows = if self.host.other_servers() { vec![("User", user)] } else { vec![("Server", host), ("User", user)] };
         chrome::panel(ui, "Account", |ui| {
-            for (key, value) in [("Server", host), ("User", user)] {
+            for (key, value) in rows {
                 ui.horizontal(|ui| {
                     let (rect, _) = ui.allocate_exact_size(vec2(80.0, 22.0), egui::Sense::hover());
                     let g = ui.painter().layout_no_wrap(key.to_uppercase(), egui::FontId::monospace(11.0), t.muted);

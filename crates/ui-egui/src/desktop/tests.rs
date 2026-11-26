@@ -12,7 +12,7 @@ use crate::backend::{Backend, FakeBackend, NetResult};
 pub(super) struct FakeDesktop {
     pub(super) net: FakeBackend,
     saved: Option<(ClientSettings, Tokens)>,
-    started: Vec<SyncPlan>,
+    pub(super) started: Vec<SyncPlan>,
     pub(super) progress: SyncProgress,
     signed_out: bool,
     paused: Option<bool>,
@@ -33,6 +33,32 @@ pub(super) struct FakeDesktop {
     opened_folders: u32,
     /// What the update check found.
     pub(super) new_version: Option<NewVersion>,
+    /// Other kinds of server are switched on (the opt-in).
+    pub(super) others: bool,
+    /// What the window asked for, in order.
+    pub(super) asks: Vec<craftcloud_core::connect::Ask>,
+    /// What the job has to say next.
+    pub(super) news: Vec<craftcloud_core::connect::News>,
+    pub(super) cancelled: u32,
+    pub(super) check: Option<craftcloud_core::storage::probe::StoredCheck>,
+    /// Syncs started with another kind of server: the settings, and whether the folder was new.
+    pub(super) started_other: Vec<(ClientSettings, bool)>,
+    pub(super) signed_out_times: u32,
+}
+
+impl FakeDesktop {
+    /// A host with other kinds of server switched on (the opt-in).
+    pub(super) fn with_others() -> Self {
+        Self { others: true, ..Self::default() }
+    }
+    /// The settings last saved with `save_prefs`.
+    pub(super) fn prefs_saved(&self) -> Option<&ClientSettings> {
+        self.prefs.as_ref()
+    }
+    /// CraftCloud's own sign-in, as `save_session` last saved it.
+    pub(super) fn session_saved(&self) -> Option<&(ClientSettings, Tokens)> {
+        self.saved.as_ref()
+    }
 }
 
 impl Backend for FakeDesktop {
@@ -127,12 +153,32 @@ impl DesktopHost for FakeDesktop {
     }
     fn sign_out(&mut self) {
         self.signed_out = true;
+        self.signed_out_times += 1;
     }
     fn quit(&mut self) {
         self.quit = true;
     }
     fn new_version(&self) -> Option<NewVersion> {
         self.new_version.clone()
+    }
+    fn other_servers(&self) -> bool {
+        self.others
+    }
+    fn ask(&mut self, ask: craftcloud_core::connect::Ask) {
+        self.asks.push(ask);
+    }
+    fn news(&mut self) -> Vec<craftcloud_core::connect::News> {
+        std::mem::take(&mut self.news)
+    }
+    fn cancel_ask(&mut self) {
+        self.cancelled += 1;
+    }
+    fn server_check(&self) -> Option<craftcloud_core::storage::probe::StoredCheck> {
+        self.check.clone()
+    }
+    fn start_other(&mut self, settings: &ClientSettings, first: bool) -> Result<(), String> {
+        self.started_other.push((settings.clone(), first));
+        Ok(())
     }
 }
 
@@ -147,7 +193,7 @@ fn ok(body: &[u8]) -> NetResult {
 
 const ROOT: &str = r#"<D:multistatus xmlns:D="DAV:"><D:response><D:href>/webdav/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/webdav/Documents/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/webdav/.craftcloud/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/webdav/readme.md</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>3</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>"#;
 
-type H = Harness<'static, DesktopApp<FakeDesktop>>;
+pub(super) type H = Harness<'static, DesktopApp<FakeDesktop>>;
 
 fn app(settings: ClientSettings, tokens: Option<Tokens>) -> H {
     let app = DesktopApp::new(&egui::Context::default(), FakeDesktop::default(), settings, tokens);
@@ -155,7 +201,7 @@ fn app(settings: ClientSettings, tokens: Option<Tokens>) -> H {
 }
 
 /// The desktop window as `main` makes it: the craft-ui runtime installed before the first pass, its root values set.
-fn window(app: DesktopApp<FakeDesktop>) -> H {
+pub(super) fn window(app: DesktopApp<FakeDesktop>) -> H {
     let h = Harness::builder()
         .with_context_setup(crate::framework::install_headless)
         .with_size(egui::vec2(960.0, 640.0))
@@ -822,11 +868,18 @@ fn a_running_client_takes_a_sign_in_made_on_the_command_line() {
 fn download_only_is_said_beside_the_state() {
     use craftcloud_core::storage::Mode;
     let mut h = signed_in();
-    h.state_mut().host.progress = SyncProgress { state: SyncState::UpToDate, mode: Some(Mode::DownloadOnly), ..SyncProgress::default() };
+    h.state_mut().host.progress =
+        SyncProgress { state: SyncState::UpToDate, mode: Some(Mode::DownloadOnly), last_synced: Some(1_794_569_880), ..SyncProgress::default() };
     h.run();
-    h.get_by_label("Up to date · Download only");
+    // The window: the state, and an amber badge after it. The tray (the OS draws its menu): words.
+    h.get_by_label("Up to date");
+    h.get_by_label("DOWNLOAD ONLY");
     h.get_by_label_contains("downloaded");
+    h.get_by_label_contains("DOWNLOAD ONLY · CHECKED FOR CHANGES 2 MIN AGO");
     assert_eq!(super::status_text(&h.state().host.progress), "Up to date · Download only");
+    h.state_mut().host.progress.mode = Some(Mode::TwoWay);
+    h.run();
+    assert!(h.query_by_label("DOWNLOAD ONLY").is_none(), "no badge on a two-way sync");
     let two_way = SyncProgress { state: SyncState::UpToDate, mode: Some(Mode::TwoWay), ..SyncProgress::default() };
     assert_eq!(super::status_text(&two_way), "Up to date");
     let unknown = SyncProgress { state: SyncState::UpToDate, ..SyncProgress::default() };

@@ -1,0 +1,58 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+GenericContainer |  |  | 
+Status | Not connected | Not connected | 846,24 90x16
+TextRun |  | Not connected | 846,24 90x16
+GenericContainer |  |  | 
+Label |  | NOT CONNECTED | 28,608 106x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 184,88 44x44
+GenericContainer |  |  | 
+Label |  | Continue in your browser | 242,88 286x28
+TextRun |  | Continue in your browser | 242,88 285x28
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | STEP 2 OF 3 | 242,121 89x14
+GenericContainer |  |  | 
+Label |  | · | 341,121 7x14
+Label |  | SIGN IN | 358,121 56x14
+GenericContainer |  |  | 
+Label |  | 03 | 737,95 39x34
+Label |  | 02 Browser | 632,95 105x34
+Label |  | 01 | 593,95 39x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Open this address in your browser, sign in, and check it shows this code: | 184,178 482x20
+TextRun |  | Open this address in your browser, sign in, and check it shows this code: | 184,178 481x20
+GenericContainer |  |  | 
+Label |  | https://cloud.example.org/device?code=7KQ-4XM | 184,214 482x34
+Button | COPY |  | 674,214 84x34
+Label |  | 7KQ-4XM | 184,264 592x72
+Label |  | WAITING FOR THE BROWSER… | 184,356 196x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | THIS DEVICE: STUDIO | 184,401 155x14
+GenericContainer |  |  | 
+Label |  | · | 349,401 7x14
+Label |  | LINUX | 366,401 40x14
+GenericContainer |  |  | 
+Label |  | · | 415,401 7x14
+Label |  | RENAME LATER IN SETTINGS | 432,401 196x14
+GenericContainer |  |  | 
+Button | Cancel |  | 184,527 50x24
+GenericContainer |  |  | 
+Button | Try the browser again |  | 625,527 151x24
+Status |  |  | 

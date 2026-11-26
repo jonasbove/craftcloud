@@ -56,7 +56,7 @@ use craftcloud_core::api::expect_ok;
 use craftcloud_core::api::versions::Version;
 use craftcloud_core::http::{HttpRequest, Method};
 use craftcloud_core::names;
-use craftcloud_core::storage::probe::{Base, Listed, PROPFIND_BODY, Profile, StoredCheck, Verdict, older_than, parse_listing, server_seconds};
+use craftcloud_core::storage::probe::{Base, Listed, PROPFIND_BODY, Profile, Step, StoredCheck, Verdict, older_than, parse_listing, server_seconds};
 use craftcloud_core::storage::{Capabilities, Checksum, Trash, Versions};
 
 use super::probe::{self, Limits, Transport, load_check, save_check};
@@ -142,11 +142,24 @@ impl WebDav {
     /// saved. A check that was refused leaves a driver whose capabilities allow nothing
     /// (`Capabilities::unknown`), so the engine refuses to sync and says why.
     pub fn connect_with(
+        session: AppPasswordSession,
+        profile: Box<dyn ServerProfile>,
+        device: &str,
+        settings_dir: Option<&Path>,
+        limits: Limits,
+    ) -> (Self, StoredCheck) {
+        Self::connect_watched(session, profile, device, settings_dir, limits, &mut |_| {})
+    }
+
+    /// [`WebDav::connect_with`], telling `watch` each step of a check that runs (none when a
+    /// saved check is reused): the desktop client shows how far it is.
+    pub fn connect_watched(
         mut session: AppPasswordSession,
         profile: Box<dyn ServerProfile>,
         device: &str,
         settings_dir: Option<&Path>,
         limits: Limits,
+        watch: &mut dyn FnMut(Step),
     ) -> (Self, StoredCheck) {
         let base = session.base().clone();
         let saved = settings_dir.and_then(load_check).filter(|c| c.server == base.url());
@@ -160,7 +173,7 @@ impl WebDav {
         let check = match reuse {
             Some(check) => check,
             None => {
-                let verdict = run_probe(&mut session, &base, profile.as_ref(), limits);
+                let verdict = run_probe(&mut session, &base, profile.as_ref(), limits, watch);
                 let stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
                 let check = StoredCheck::from_verdict(&verdict, base.url(), version.as_deref().unwrap_or(""), &stamp);
                 if let Some(dir) = settings_dir
@@ -594,24 +607,37 @@ fn bare(write: &Write) -> Write {
 /// has them, and the server's version string as the profile (else the `Server` header) reads it:
 /// what `craftcloud server check` does on another WebDAV server.
 pub fn probe_with(transport: &mut AppPasswordSession, base: &Base, profile: &dyn ServerProfile, limits: Limits) -> (Verdict, Option<String>) {
-    let verdict = run_probe(transport, base, profile, limits);
+    probe_watched(transport, base, profile, limits, &mut |_| {})
+}
+
+/// [`probe_with`], telling `watch` each step as it starts.
+pub fn probe_watched(
+    transport: &mut AppPasswordSession,
+    base: &Base,
+    profile: &dyn ServerProfile,
+    limits: Limits,
+    watch: &mut dyn FnMut(Step),
+) -> (Verdict, Option<String>) {
+    let verdict = run_probe(transport, base, profile, limits, watch);
     let version = profile.version(transport).or_else(|| server_version(transport, base));
     (verdict, version)
 }
 
 /// Runs the check on connect with the profile's known-server checks (steps 16 and 17), where it
 /// has them.
-fn run_probe(transport: &mut dyn Transport, base: &Base, profile: &dyn ServerProfile, limits: Limits) -> Verdict {
+fn run_probe(transport: &mut dyn Transport, base: &Base, profile: &dyn ServerProfile, limits: Limits, watch: &mut dyn FnMut(Step)) -> Verdict {
+    let name = probe::folder_name();
     let lowered = profile.lowered();
     match profile.probe_checks() {
-        Some((mut trash, mut versions)) => probe::run(
+        Some((mut trash, mut versions)) => probe::run_watched(
             transport,
             base,
-            &probe::folder_name(),
+            &name,
             Profile { trash: Some(trash.as_mut()), versions: Some(versions.as_mut()), lowered },
             limits,
+            watch,
         ),
-        None => probe::run(transport, base, &probe::folder_name(), Profile { lowered, ..Profile::default() }, limits),
+        None => probe::run_watched(transport, base, &name, Profile { lowered, ..Profile::default() }, limits, watch),
     }
 }
 
@@ -936,7 +962,7 @@ impl RemoteStorage for WebDav {
     /// The one write allowed after the watch has tripped: the probe, inside `.craftcloud/probe/`
     /// only, bounded by `Limits` (30 s a request, 180 s in all).
     fn recheck(&mut self) -> Option<craftcloud_core::storage::Mode> {
-        let verdict = run_probe(&mut self.session, &self.base, self.profile.as_ref(), self.limits);
+        let verdict = run_probe(&mut self.session, &self.base, self.profile.as_ref(), self.limits, &mut |_| {});
         let now = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
         let check = StoredCheck::from_verdict(&verdict, self.base.url(), &self.server_version, &now);
         if let Some(dir) = &self.settings_dir

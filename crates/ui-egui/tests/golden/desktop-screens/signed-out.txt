@@ -1,0 +1,103 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+Tab | ACTIVITY |  | 181,20 80x24
+Tab | FOLDERS |  | 265,20 72x24
+Tab | SETTINGS |  | 341,20 80x24
+GenericContainer |  |  | 
+Status | Signed out | Signed out | 871,24 65x16
+TextRun |  | Signed out | 871,24 65x16
+GenericContainer |  |  | 
+Label |  | SIGNED OUT · CLOUD.EXAMPLE.ORG | 28,608 246x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Signed | 32,80 126x43
+Label |  | out. | 32,123 69x43
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ~/CRAFTCLOUD | 32,179 97x14
+Label |  | · | 139,179 7x14
+Label |  | CLOUD.EXAMPLE.ORG | 156,179 139x14
+Label |  | · | 305,179 7x14
+Label |  | 1,574 FILES | 321,179 89x14
+Label |  | · | 420,179 7x14
+Link | OPEN FOLDER |  | 437,178 89x17
+GenericContainer |  |  | 
+Button | SYNC NOW |  | 32,211 116x34
+Button | PAUSE |  | 156,211 92x34
+Button | OPEN FOLDER |  | 256,211 140x34
+GenericContainer |  |  | 
+Label |  | SIGNED OUT | 49,276 81x20
+Label |  | Sign in again | 49,304 103x21
+TextRun |  | Sign in again | 49,304 102x21
+Label |  | The session ended (the password changed, or this device was removed). Nothing was deleted. | 49,331 584x16
+TextRun |  | The session ended (the password changed, or this device was removed). Nothing was deleted. | 49,331 583x16
+GenericContainer |  |  | 
+Button | SIGN IN AGAIN |  | 49,359 156x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ACTIVITY | 32,433 64x14
+GenericContainer |  |  | 
+Label |  | · | 106,433 7x14
+Label |  | TODAY | 123,433 40x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Button | Open Documents/Reports/Q3 report.docx |  | 49,457 862x40
+GenericContainer |  |  | 
+Label |  | UP | 107,467 84x20
+GenericContainer |  |  | 
+Label |  | Documents/Reports/Q3 report.docx | 205,469 220x16
+GenericContainer |  |  | 
+Label |  | 248 KB · previous version kept | 738,470 173x15
+Button | Open Notes/Ideas.md |  | 49,497 862x40
+GenericContainer |  |  | 
+Label |  | UP | 107,507 84x20
+GenericContainer |  |  | 
+Label |  | Notes/Ideas.md | 205,509 97x16
+GenericContainer |  |  | 
+Label |  | 3.0 KB | 874,510 37x15
+Button | Open Design/Poster.psd |  | 49,537 862x40
+GenericContainer |  |  | 
+Label |  | DOWN | 107,547 84x20
+GenericContainer |  |  | 
+Label |  | Design/Poster.psd | 205,549 112x16
+GenericContainer |  |  | 
+Label |  | 42.1 MB | 867,550 44x15
+Button | Review Finance/Budget 2027.xlsx |  | 49,577 862x40
+GenericContainer |  |  | 
+Label |  | CONFLICT | 107,587 84x20
+GenericContainer |  |  | 
+Label |  | Finance/Budget 2027.xlsx | 205,589 159x16
+GenericContainer |  |  | 
+Label |  | 91.0 KB · kept both | 805,590 106x15
+Button | Open Finance/Old budget.xlsx |  | 49,617 862x40
+GenericContainer |  |  | 
+Label |  | DELETED | 107,627 84x20
+GenericContainer |  |  | 
+Label |  | Finance/Old budget.xlsx | 205,629 149x16
+GenericContainer |  |  | 
+Label |  | to the cloud trash | 812,630 99x15
+Button | Open Photos/2026/IMG_2041.CR3 |  | 49,657 862x40
+GenericContainer |  |  | 
+Label |  | DOWN | 107,667 84x20
+GenericContainer |  |  | 
+Label |  | Photos/2026/IMG_2041.CR3 | 205,669 174x16
+GenericContainer |  |  | 
+Label |  | 28.6 MB | 864,670 47x15
+Button | Open Projects/Studio/Floorplan.dwg |  | 49,697 862x40
+GenericContainer |  |  | 
+Label |  | UP | 107,707 84x20
+GenericContainer |  |  | 
+Label |  | Projects/Studio/Floorplan.dwg | 205,709 186x16
+GenericContainer |  |  | 
+Label |  | 3.4 MB | 871,710 40x15
+ScrollBar |  |  | 901,457 10x116
+Status |  |  | 
