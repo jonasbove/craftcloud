@@ -151,7 +151,7 @@ What each screen shows:
     under download only shows the mode as the amber badge with the panel's sentence under it; the forms' errors are
     one red line under the fields; the check while it runs is a sheet "Checking the server" with the step and a
     meter. The picker shows CraftCloud, Nextcloud and Other WebDAV server until the ownCloud and OpenCloud profiles
-    land, so `v2-desktop-connect-app-password` and `-app-token` have no screen yet. The last check is said in UTC.
+    land, so `v2-desktop-connect-app-password` and `-app-token` have no screen yet. The last check is said in the computer's own time zone.
 - **Single sign-on** (page v2 · Single sign-on):
   - **Admin › Server › Single sign-on** (below the web apps, `admin.rs` `sso_ui`): the state badge, two columns
     (button name, issuer URL, client ID, client secret masked / scopes, admin groups and the Off/On rows for

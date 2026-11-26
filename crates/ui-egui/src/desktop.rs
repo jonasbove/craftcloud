@@ -96,6 +96,11 @@ pub trait DesktopHost: Backend {
     fn sign_out(&mut self);
     /// Ends the client (the window and the tray).
     fn quit(&mut self);
+    /// This computer's time zone, for the times the window says (Settings › Server's last check).
+    /// UTC where the host can't tell.
+    fn time_zone(&self) -> jiff::tz::TimeZone {
+        jiff::tz::TimeZone::UTC
+    }
     /// A newer CraftCloud release, when the update check (Settings › Check for updates) found one.
     fn new_version(&self) -> Option<NewVersion> {
         None
@@ -562,9 +567,7 @@ impl<H: DesktopHost> DesktopApp<H> {
             },
         }
         if self.checked_open {
-            // A sheet over another one: its own id, or both sheets' scroll areas share one state
-            // and flip each other's scroll bar every frame.
-            ui.push_id("what was checked", |ui| self.checked_ui(ui, full));
+            self.checked_ui(ui, full);
         }
     }
 

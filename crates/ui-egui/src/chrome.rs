@@ -722,7 +722,10 @@ fn sheet_with(ui: &mut Ui, area: Rect, size: egui::Vec2, hero: &Hero<'_>, with_a
         let body_h = (rect.bottom() - r.bottom() - actions_h).max(0.0);
         let (body_rect, _) = ui.allocate_exact_size(vec2(rect.width(), body_h), Sense::hover());
         ui.scope_builder(UiBuilder::new().max_rect(body_rect), |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(body_h).show(ui, |ui| {
+            // Each sheet's scroll state is its own, by its title: a sheet drawn over another one in
+            // the same pass would otherwise share one state with it, each turning the other's
+            // scroll bar on and off, and the window would repaint for ever.
+            egui::ScrollArea::vertical().id_salt(("sheet body", hero.title)).auto_shrink([false, false]).max_height(body_h).show(ui, |ui| {
                 egui::Frame::new().inner_margin(Margin::same(24)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.spacing_mut().item_spacing.y = 6.0;
@@ -755,7 +758,7 @@ pub fn page_rects(full: Rect) -> (Rect, Rect, Rect) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Hero, Kind, Part, initials, notice_sheet, wide_button};
+    use super::{Hero, Kind, Part, initials, notice_sheet, sheet, wide_button};
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 
@@ -784,6 +787,32 @@ mod tests {
         let parts = parts.into_inner();
         assert!(parts.contains(&Part::Body));
         assert!(!parts.contains(&Part::ActionsLeft) && !parts.contains(&Part::ActionsRight), "{parts:?}");
+    }
+
+    /// Two sheets drawn in one pass, one over the other, one body short and one too tall for its
+    /// sheet: each keeps its own scroll state, so the window settles instead of flipping their
+    /// scroll bars every frame.
+    #[test]
+    fn stacked_sheets_keep_their_own_scroll_state_and_settle() {
+        let mut h = Harness::builder().with_size(egui::vec2(960.0, 640.0)).build_ui(|ui| {
+            crate::theme::install(ui.ctx());
+            let area = ui.max_rect();
+            let under = Hero { title: "Download only", caption: "", keep_case: false };
+            sheet(ui, area, egui::vec2(640.0, 380.0), &under, |ui, part| {
+                if part == Part::Body {
+                    ui.label("A short body.");
+                }
+            });
+            let over = Hero { title: "What was checked", caption: "", keep_case: false };
+            sheet(ui, area, egui::vec2(area.width() - 64.0, area.height() - 48.0), &over, |ui, part| {
+                if part == Part::Body {
+                    for i in 0..40 {
+                        ui.label(format!("Row {i}"));
+                    }
+                }
+            });
+        });
+        assert!(h.try_run().is_ok(), "the stacked sheets never settled");
     }
 
     #[test]

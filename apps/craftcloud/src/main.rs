@@ -314,6 +314,11 @@ impl DesktopHost for NativeHost {
         self.quit = true;
     }
 
+    fn time_zone(&self) -> jiff::tz::TimeZone {
+        // jiff reads it once and keeps it; where it can't be read it is UTC (and logged), never a panic.
+        jiff::tz::TimeZone::system()
+    }
+
     fn new_version(&self) -> Option<NewVersion> {
         self.updates.found()
     }

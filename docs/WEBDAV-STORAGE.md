@@ -982,7 +982,7 @@ As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates
   only be offline); only "Use another server" forgets it.
 - **Settings › Server** (with the opt-in): kind with version, the address (said once: Account then shows only the
   user and the device), the mode (Two-way, or the amber Download only / red Not possible badge with the reason),
-  the last check (in UTC: the window has no time zone of its own), What was checked, Check again and Open in the
+  the last check (in this computer's time zone), What was checked, Check again and Open in the
   browser. On CraftCloud's own server it shows the known capabilities, and no Check again.
 - **Sign-out** forgets the app password here; Nextcloud's is deleted on the server too (OCS), and for any other
   the window says it stays valid there until the person removes it.

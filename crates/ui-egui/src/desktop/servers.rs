@@ -120,11 +120,11 @@ fn kind_row(ui: &mut Ui, kind: Storage, chosen: bool, found: bool, last: bool) -
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
-/// "18 Nov 2026 at 10:00 UTC" from the check's own stamp (`2026-11-18T10:00:00Z`, this computer's
-/// clock when it ran). The window has no time zone of its own, so the time is said in UTC; a stamp
+/// "18 Nov 2026 at 11:00" from the check's own stamp (`2026-11-18T10:00:00Z`, this computer's clock
+/// when it ran, in UTC), said in the time zone `zone` (the host's: this computer's own). A stamp
 /// that isn't one is shown as it is.
-fn check_date(stamp: &str) -> String {
-    stamp.parse::<jiff::Timestamp>().map_or_else(|_| stamp.to_owned(), |t| t.strftime("%-d %b %Y at %H:%M UTC").to_string())
+pub(super) fn check_date(stamp: &str, zone: &jiff::tz::TimeZone) -> String {
+    stamp.parse::<jiff::Timestamp>().map_or_else(|_| stamp.to_owned(), |t| t.to_zoned(zone.clone()).strftime("%-d %b %Y at %H:%M").to_string())
 }
 
 /// The mode a check allows: what its capabilities say, never its saved word alone.
@@ -708,7 +708,7 @@ impl<H: DesktopHost> DesktopApp<H> {
         let mode = progress.mode.or_else(|| check.as_ref().map(mode_of));
         let last = match &check {
             _ if own => "Not needed: known for CraftCloud".to_owned(),
-            Some(c) if !c.checked_at.is_empty() => check_date(&c.checked_at),
+            Some(c) if !c.checked_at.is_empty() => check_date(&c.checked_at, &self.host.time_zone()),
             _ => "Not yet".to_owned(),
         };
         let rechecking = self.rechecking.clone();
@@ -800,7 +800,11 @@ impl<H: DesktopHost> DesktopApp<H> {
             (kind, version) => format!("{} {version}", connect::kind_name(kind)),
         };
         let caption = format!("{kind} · {host}");
-        let when = if own { "Known for CraftCloud's own server".to_owned() } else { format!("Checked {}", check_date(&check.checked_at)) };
+        let when = if own {
+            "Known for CraftCloud's own server".to_owned()
+        } else {
+            format!("Checked {}", check_date(&check.checked_at, &self.host.time_zone()))
+        };
         let count = if check.checks.is_empty() { format!("{} steps", check.steps.len()) } else { format!("{} checks", check.checks.len()) };
         let mode_words = format!("Mode: {}", connect::mode_name(mode).to_lowercase());
         let busy = matches!(self.flow.stage(), Stage::Checking { .. }) || self.rechecking.is_some();

@@ -691,7 +691,7 @@ fn settings_server_shows_the_kind_the_mode_and_the_last_check() {
     assert_eq!(h.query_all_by_label(SERVER).count(), 1, "the address is said once");
     assert!(h.query_by_label(HOST).is_none(), "and not in Account");
     h.get_by_label("Two-way");
-    h.get_by_label("18 Nov 2026 at 10:00 UTC");
+    h.get_by_label("18 Nov 2026 at 10:00");
     h.get_by_label("john");
 
     h.get_by_label("Open in the browser").click();
@@ -907,4 +907,31 @@ fn a_failed_check_of_a_saved_sign_in_keeps_it() {
     assert_eq!(app.host.signed_out_times, 0, "the saved sign-in stays");
     assert!(app.app_user.is_none());
     assert_eq!(app.settings.storage, Storage::Oxicloud);
+}
+
+/// The last check is said in this computer's own time, from the check's UTC stamp; a stamp that
+/// isn't one is shown as it is.
+#[test]
+fn the_last_check_is_said_in_local_time() {
+    use jiff::tz::{Offset, TimeZone};
+    let stamp = "2026-11-18T10:00:00Z";
+    assert_eq!(super::servers::check_date(stamp, &TimeZone::UTC), "18 Nov 2026 at 10:00");
+    assert_eq!(super::servers::check_date(stamp, &TimeZone::fixed(Offset::constant(1))), "18 Nov 2026 at 11:00");
+    assert_eq!(super::servers::check_date("2026-11-18T23:30:00Z", &TimeZone::fixed(Offset::constant(2))), "19 Nov 2026 at 01:30");
+    assert_eq!(super::servers::check_date("2026-11-18T10:00:00Z", &TimeZone::fixed(Offset::constant(-5))), "18 Nov 2026 at 05:00");
+    assert_eq!(super::servers::check_date("yesterday", &TimeZone::UTC), "yesterday");
+}
+
+/// Settings › Server and "What was checked" say the last check in the host's time zone.
+#[test]
+fn settings_server_says_the_last_check_in_this_computers_time() {
+    let mut app = syncing(Storage::Nextcloud, Mode::TwoWay, two_way_check());
+    app.host.zone = Some(jiff::tz::TimeZone::fixed(jiff::tz::Offset::constant(1)));
+    app.overlay = Some(Overlay::Settings);
+    let mut h = harness_at(app, egui::vec2(960.0, 900.0), 4);
+    h.get_by_label("18 Nov 2026 at 11:00");
+    assert!(h.query_by_label_contains("UTC").is_none());
+    h.get_by_role_and_label(Role::Button, "What was checked").click();
+    h.run();
+    h.get_by_label("CHECKED 18 NOV 2026 AT 11:00");
 }

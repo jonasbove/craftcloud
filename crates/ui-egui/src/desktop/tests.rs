@@ -44,6 +44,8 @@ pub(super) struct FakeDesktop {
     /// Syncs started with another kind of server: the settings, and whether the folder was new.
     pub(super) started_other: Vec<(ClientSettings, bool)>,
     pub(super) signed_out_times: u32,
+    /// This computer's time zone (UTC when unset).
+    pub(super) zone: Option<jiff::tz::TimeZone>,
 }
 
 impl FakeDesktop {
@@ -160,6 +162,9 @@ impl DesktopHost for FakeDesktop {
     }
     fn new_version(&self) -> Option<NewVersion> {
         self.new_version.clone()
+    }
+    fn time_zone(&self) -> jiff::tz::TimeZone {
+        self.zone.clone().unwrap_or(jiff::tz::TimeZone::UTC)
     }
     fn other_servers(&self) -> bool {
         self.others
