@@ -963,20 +963,26 @@ As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates
   writing at that moment is removed again) and its news is dropped.
 - **Detection only on a miss.** The Connect sheet asks for CraftCloud's `/craftcloud/config.json` exactly as
   before; only when that answers as no CraftCloud server, and only with the opt-in, does the client ask what
-  answers (Nextcloud's `status.php` today). CraftCloud's own server gets no probe (Q3) and its sign-in, sync and
+  answers (`status.php`, which names Nextcloud, ownCloud and OpenCloud: `native::connect::detect_kind`, which
+  `craftcloud login` uses too). CraftCloud's own server gets no probe (Q3) and its sign-in, sync and
   settings are unchanged; without the opt-in no screen differs, widget by widget, from the build before
   (`tests/golden/desktop-screens/`).
-- **The picker offers the kinds this build syncs with:** CraftCloud, Nextcloud and "Other WebDAV server". ownCloud
-  and OpenCloud have frames (`v2-desktop-connect-app-password`, `-app-token`) but no driver yet; they join with
-  their profiles.
+- **The picker offers the kinds this build syncs with:** CraftCloud, Nextcloud, ownCloud, OpenCloud and "Other
+  WebDAV server" (frame `v2-desktop-connect-kind`).
 - **Sign-in per kind:** CraftCloud the device flow as before; Nextcloud Login Flow v2 in the browser (the client
-  receives an app password made for this computer); other WebDAV servers the WebDAV address, a user name and "an
-  app or WebDAV password, not your account password", never sent over plain http except to this computer. The
+  receives an app password made for this computer); ownCloud the user name and an app password made in Settings ›
+  Security, OpenCloud the user name and an app token made in Account › App Tokens (frames
+  `v2-desktop-connect-app-password`, `-app-token`; the same steps as `login --kind owncloud|opencloud`: ownCloud's
+  user id from `current-user-principal`, OpenCloud's personal space from the Graph API as the WebDAV base); other
+  WebDAV servers the WebDAV address, a user name and "an app or WebDAV password, not your account password". None
+  is sent over plain http except to this computer, and a found ownCloud or OpenCloud says where to make the app
+  password or token, never asking for the account password. The
   window hands the password to the host once and forgets it when the host has kept it in the keychain.
 - **The check runs after every sign-in** (its steps shown as they run), and its mode decides the way on: two-way
   to the folders, download only to its panel ("Continue with download only"), refused to "Not possible" (no way
   on). The panels' words come from what the check measured (`connect::download_only_words`,
-  `not_possible_words`); a check that fails or is cancelled right after a sign-in made in the window forgets that
+  `not_possible_words`); where only a profile's ceiling lowered the mode (OpenCloud on a server that passes every
+  step), the Download-only panel gives the ceiling's own reason; a check that fails or is cancelled right after a sign-in made in the window forgets that
   sign-in, so nothing of that server stays behind the Connect sheet. A sign-in saved before (`craftcloud login`)
   is checked the same way, but a failed check of it leaves it in the keychain and on the server (the computer may
   only be offline); only "Use another server" forgets it.
@@ -985,7 +991,8 @@ As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates
   the last check (in this computer's time zone), What was checked, Check again and Open in the
   browser. On CraftCloud's own server it shows the known capabilities, and no Check again.
 - **Sign-out** forgets the app password here; Nextcloud's is deleted on the server too (OCS), and for any other
-  the window says it stays valid there until the person removes it.
+  the window says it stays valid there until the person removes it (ownCloud: Settings › Security; OpenCloud:
+  Account › App Tokens).
 - The new buttons are craft-ui's (`signin::push`), as on the sign-in sheets.
 
 ### Command line
@@ -1074,7 +1081,7 @@ until the 0.3.0 release pull request. Sizes are rough lines changed.
 | 7 | `✨ Sync: ownCloud` | Profile: app passwords, trashbin, meta versions | S, ~300 |
 | 8 | `✨ Sync: OpenCloud` | Profile: its sign-in (verified then), spaces trash restore, download only (Q1); UPSTREAM.md links reva#866, #959 and #961 | M, ~500 |
 | 9 | `👷 CI: live tests against Nextcloud, ownCloud, OpenCloud and plain WebDAV` | The `other-servers` job | S, ~100 |
-| 10 | `✨ Desktop: choosing a server, and what the check found` | Connect sheet detection and choice, the mode panel and status, Settings › Server; kittest shots compared with `design/`. **Built** (as-built note in § 11): CraftCloud, Nextcloud and other WebDAV servers; ownCloud and OpenCloud join the picker with their profiles (rows 7, 8) | M, ~800 |
+| 10 | `✨ Desktop: choosing a server, and what the check found` | Connect sheet detection and choice, the mode panel and status, Settings › Server; kittest shots compared with `design/`. **Built** (as-built note in § 11): CraftCloud, Nextcloud, ownCloud, OpenCloud and other WebDAV servers | M, ~800 |
 | 11 | `📝 Docs: other servers` | ARCHITECTURE, CLI, STATUS, README, RELEASE-NOTES (0.3.0), ROADMAP M9 | S |
 
 Pull requests 1 to 3 change nothing a person sees, with one exception: pull request 3 adds the informational

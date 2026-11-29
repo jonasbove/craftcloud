@@ -921,7 +921,7 @@ impl<H: DesktopHost> DesktopApp<H> {
         let app_password = self.app_user.is_some().then_some(self.settings.storage);
         self.sign_out();
         if let Some(kind) = app_password {
-            self.note = (kind != Storage::Nextcloud).then(|| APP_PASSWORD_NOTE.to_owned());
+            self.note = craftcloud_core::connect::signed_out_note(kind);
             return;
         }
         if let (Some(tokens), Some(server)) = (tokens, server) {
@@ -1007,8 +1007,6 @@ fn ago(seconds: i64) -> String {
 const DOWNLOAD_ONLY: &str = "Download only";
 /// What the Connect sheet says to an address that answers as nothing this client knows.
 const NOT_CRAFTCLOUD: &str = "That address answers, but it isn't a CraftCloud server.";
-/// Shown after SIGN OUT from a server signed in to with an app password the person made.
-const APP_PASSWORD_NOTE: &str = "Signed out on this computer. The app password stays valid on the server until you remove it there.";
 
 /// The sync state in a few words, for the tray: the OS draws its menu, so there download only is
 /// said in words after the state ("Up to date · Download only").

@@ -6,8 +6,9 @@
 //!
 //! The steps are the ones `craftcloud login --kind …` takes, built from the same parts: the
 //! session that refuses a password over plain http ([`AppPasswordSession`]), Nextcloud's Login
-//! Flow v2 and user id ([`nextcloud`]), the profile for the kind ([`profile::for_kind`]) and the
-//! check on connect ([`WebDav::connect_watched`]). Everything is behind the opt-in
+//! Flow v2 and user id ([`nextcloud`]), ownCloud's user id ([`owncloud`]), OpenCloud's personal
+//! space ([`opencloud`]), the profile for the kind ([`profile::for_kind`]) and the check on connect
+//! ([`WebDav::connect_watched`]). Everything is behind the opt-in
 //! ([`crate::experimental`]): without it a [`Connector`] answers every ask with the refusal and
 //! sends nothing.
 //!
@@ -34,11 +35,17 @@ use crate::session::AppPasswordSession;
 use crate::storage::RemoteStorage;
 use crate::storage::probe::{Limits, load_check, save_check};
 use crate::storage::profile::nextcloud::{self, Nextcloud};
+use crate::storage::profile::opencloud::{self, Opencloud};
+use crate::storage::profile::owncloud::{self, Owncloud};
 use crate::storage::profile::{self, ServerProfile};
 use crate::storage::webdav::{self, WebDav};
 
 /// What a job says when the saved sign-in isn't an app password in the keychain any more.
 pub const NO_SIGN_IN: &str = "The saved sign-in isn't in the keychain any more. Connect again.";
+
+/// What a job says when asked for a sign-in its kind of server doesn't have (CraftCloud's own
+/// server has no password form; only Nextcloud has a browser sign-in here). The window never asks.
+pub const NO_SUCH_SIGN_IN: &str = "That kind of server doesn't sign in this way";
 
 /// How the sign-in for a server is kept (the keychain; a private file in tests).
 pub type Stores = Arc<dyn Fn(&str) -> TokenStore + Send + Sync>;
@@ -277,7 +284,20 @@ impl Connector {
 /// Only a suggestion: the check on connect measures what the server allows (§ 2).
 pub fn detect(address: &str) -> Result<Option<Found>, Failure> {
     let origin = ServerUrl::parse(address).map_err(|e| Failure::Address(e.to_string()))?;
-    Ok(nextcloud::detect(origin.as_str()).map(|found| Found { kind: Storage::Nextcloud, name: found.words() }))
+    Ok(detect_kind(origin.as_str()).map(|(kind, detected)| Found { kind, name: detected.words() }))
+}
+
+/// Which known kind of server answers at `origin`, by its `status.php` (Nextcloud, ownCloud and
+/// OpenCloud all have one), and what it says it is; `None` for CraftCloud's own server or any
+/// other. No sign-in needed. The desktop's detection and `craftcloud login` both ask here.
+pub fn detect_kind(origin: &str) -> Option<(Storage, craftcloud_core::api::nextcloud::Detected)> {
+    if let Some(detected) = nextcloud::detect(origin) {
+        return Some((Storage::Nextcloud, detected));
+    }
+    if let Some(detected) = owncloud::detect(origin) {
+        return Some((Storage::Owncloud, detected));
+    }
+    opencloud::detect(origin).map(|detected| (Storage::Opencloud, detected))
 }
 
 fn run(job: &Job, ask: Ask, settings: &ClientSettings) {
@@ -308,7 +328,7 @@ struct SignedIn {
     profile: Box<dyn ServerProfile>,
 }
 
-/// Refuses a kind this build doesn't sync with (ownCloud and OpenCloud until their drivers land).
+/// Refuses a kind this build doesn't sync with (none with the opt-in, every kind has a driver).
 fn allowed(kind: Storage) -> Result<(), Failure> {
     let probe = ClientSettings { storage: kind, ..ClientSettings::default() };
     experimental::allowed(&probe, true).map_err(|why| Failure::NotAllowed(why.to_owned()))
@@ -324,10 +344,11 @@ fn origin_of(address: &str) -> Result<(ServerUrl, Base), Failure> {
     Ok((origin, base))
 }
 
-/// What a failed first request means: a refused password, no answer, or the wrong kind of server.
-fn sign_in_failure(session: &AppPasswordSession, at: &str, why: String) -> Failure {
+/// What a failed first request means: a refused password (or `secret`, what the kind calls it), no
+/// answer, or the wrong kind of server.
+fn sign_in_failure(session: &AppPasswordSession, at: &str, secret: &str, why: String) -> Failure {
     if session.signed_out {
-        Failure::Refused(format!("{at} refused the user name or password."))
+        Failure::Refused(format!("{at} refused the user name or {secret}."))
     } else if session.offline.is_some() {
         Failure::Unreachable(format!("{at} didn't answer: {why}"))
     } else {
@@ -335,17 +356,24 @@ fn sign_in_failure(session: &AppPasswordSession, at: &str, why: String) -> Failu
     }
 }
 
-/// Signs in with a user name and an app or WebDAV password: one request shows the address and
-/// the password work, then the sign-in is kept. The password is never the account's (the
-/// wording is the guard; a server can't tell which kind it was given).
+/// Signs in with a user name and an app or WebDAV password (ownCloud: an app password; OpenCloud:
+/// an app token): one request shows the address and the password work, then the sign-in is kept.
+/// The password is never the account's (the wording is the guard; a server can't tell which kind
+/// it was given). The steps are `craftcloud login --kind …`'s.
 fn password(job: &Job, kind: Storage, address: &str, user: &str, secret: &str) -> Result<SignedIn, Failure> {
     allowed(kind)?;
+    let secret_name = craftcloud_core::connect::secret_name(kind);
+    // What a refusal names: the app password or token where the kind has one of its own.
+    let refused = if craftcloud_core::connect::secret_where(kind).is_some() { secret_name } else { "password" };
     if user.is_empty() {
         return Err(Failure::Address("Type the user name on that server.".into()));
     }
     if secret.is_empty() {
-        return Err(Failure::Address("Type the app or WebDAV password you made on that server.".into()));
+        let place = craftcloud_core::connect::secret_where(kind).unwrap_or("on that server");
+        return Err(Failure::Address(format!("Type the {secret_name} you made {place}.")));
     }
+    let not_this_kind =
+        |origin: &ServerUrl, why: String| Failure::NotThisKind(format!("{origin} doesn't answer like {} server: {why}", a_kind(kind)));
     let (account, session) = match kind {
         Storage::Webdav => {
             let base = Base::parse(address).map_err(Failure::Address)?;
@@ -363,7 +391,7 @@ fn password(job: &Job, kind: Storage, address: &str, user: &str, secret: &str) -
                         resp.status
                     )));
                 }
-                Err(why) => return Err(sign_in_failure(&session, base.url(), why)),
+                Err(why) => return Err(sign_in_failure(&session, base.url(), refused, why)),
             }
             (Account { kind, server: base.origin(), dav_url: base.url().to_owned(), user: user.to_owned() }, session)
         }
@@ -372,19 +400,40 @@ fn password(job: &Job, kind: Storage, address: &str, user: &str, secret: &str) -
         Storage::Nextcloud | Storage::Owncloud => {
             let (origin, origin_base) = origin_of(address)?;
             let mut asking = AppPasswordSession::new(origin_base, user, secret).map_err(Failure::Address)?;
-            let user_id = nextcloud::user_id(&mut asking, origin.as_str()).map_err(|why| match sign_in_failure(&asking, origin.as_str(), why) {
-                Failure::NotThisKind(why) => {
-                    Failure::NotThisKind(format!("{origin} doesn't answer like a {} server: {why}", craftcloud_core::connect::kind_name(kind)))
-                }
+            let user_id = match kind {
+                Storage::Owncloud => owncloud::user_id(&mut asking, origin.as_str()),
+                _ => nextcloud::user_id(&mut asking, origin.as_str()),
+            }
+            .map_err(|why| match sign_in_failure(&asking, origin.as_str(), refused, why) {
+                Failure::NotThisKind(why) => not_this_kind(&origin, why),
                 other => other,
             })?;
-            let base = Base::parse(&Nextcloud::new(origin.as_str(), &user_id).files_base()).map_err(Failure::Other)?;
+            let files_base = if kind == Storage::Owncloud {
+                Owncloud::new(origin.as_str(), &user_id).files_base()
+            } else {
+                Nextcloud::new(origin.as_str(), &user_id).files_base()
+            };
+            let base = Base::parse(&files_base).map_err(Failure::Other)?;
             let session = AppPasswordSession::new(base.clone(), user, secret).map_err(Failure::Address)?;
             (Account { kind, server: origin.to_string(), dav_url: base.url().to_owned(), user: user.to_owned() }, session)
         }
-        // CraftCloud's own server signs in through its browser page; OpenCloud's address shape
-        // comes with its driver.
-        Storage::Oxicloud | Storage::Opencloud => return Err(Failure::NotAllowed(experimental::NOT_YET.into())),
+        // OpenCloud: the app token with the login name, the personal space from the Graph API
+        // (which also shows the token works), and that space as the WebDAV base.
+        Storage::Opencloud => {
+            let (origin, origin_base) = origin_of(address)?;
+            let mut asking = AppPasswordSession::new(origin_base, user, secret).map_err(Failure::Address)?;
+            let (_, drive) = opencloud::personal_space(&mut asking, origin.as_str()).map_err(|why| {
+                match sign_in_failure(&asking, origin.as_str(), refused, why) {
+                    Failure::NotThisKind(why) => not_this_kind(&origin, why),
+                    other => other,
+                }
+            })?;
+            let base = Base::parse(&Opencloud::new(origin.as_str(), &drive.id).files_base()).map_err(Failure::Other)?;
+            let session = AppPasswordSession::new(base.clone(), user, secret).map_err(Failure::Address)?;
+            (Account { kind, server: origin.to_string(), dav_url: base.url().to_owned(), user: user.to_owned() }, session)
+        }
+        // CraftCloud's own server signs in through its page in the browser (the device flow).
+        Storage::Oxicloud => return Err(Failure::NotAllowed(NO_SUCH_SIGN_IN.into())),
     };
     let base = session.base().clone();
     let profile = profile::for_kind(kind, &base).ok_or_else(|| {
@@ -401,7 +450,7 @@ fn password(job: &Job, kind: Storage, address: &str, user: &str, secret: &str) -
 fn browser(job: &Job, kind: Storage, address: &str) -> Result<(), Failure> {
     allowed(kind)?;
     if kind != Storage::Nextcloud {
-        return Err(Failure::NotAllowed(experimental::NOT_YET.into()));
+        return Err(Failure::NotAllowed(NO_SUCH_SIGN_IN.into()));
     }
     let (origin, _) = origin_of(address)?;
     let mut open = |url: &str| {
@@ -465,6 +514,13 @@ fn saved_session(stores: &Stores, settings: &ClientSettings) -> Result<(AppPassw
     let profile = profile::for_kind(settings.storage, &base)
         .ok_or_else(|| Failure::Other(format!("the saved WebDAV address {} isn't one this kind of server has", base.url())))?;
     Ok((session, profile))
+}
+
+/// "a Nextcloud", "an ownCloud", "an OpenCloud", for "doesn't answer like … server".
+fn a_kind(kind: Storage) -> String {
+    let name = craftcloud_core::connect::kind_name(kind);
+    let article = if name.starts_with(['o', 'O']) { "an" } else { "a" };
+    format!("{article} {name}")
 }
 
 /// The cloud's top-level folders (not CraftCloud's own), by one listing.

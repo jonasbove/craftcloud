@@ -8,14 +8,13 @@
 //! [`not_possible_words`]), so the window and its tests share them.
 
 use crate::storage::probe::StoredCheck;
-use crate::storage::{Capabilities, Guard, Mode, Versions};
+use crate::storage::{Capabilities, Guard, Mode, Versions, mode_for};
 use crate::sync::Storage;
 
-/// The kinds of server the picker offers, in its order: the ones this build syncs with
-/// (`craftcloud_native::experimental::allowed`). ownCloud and OpenCloud join when their drivers
-/// land (docs/WEBDAV-STORAGE.md § 14, rows 7 and 8); until then the picker never offers a kind
-/// the sync would refuse.
-pub const KINDS: [Storage; 3] = [Storage::Oxicloud, Storage::Nextcloud, Storage::Webdav];
+/// The kinds of server the picker offers, in its order (frame `v2-desktop-connect-kind`): every
+/// kind this build syncs with (`craftcloud_native::experimental::allowed`), so the picker never
+/// offers a kind the sync would refuse.
+pub const KINDS: [Storage; 5] = [Storage::Oxicloud, Storage::Nextcloud, Storage::Owncloud, Storage::Opencloud, Storage::Webdav];
 
 /// A kind of server as the picker and the sheets name it.
 pub const fn kind_name(kind: Storage) -> &'static str {
@@ -41,6 +40,41 @@ pub const fn sign_in_words(kind: Storage) -> &'static str {
 /// Whether a kind of server signs in through its own page in the browser (no form in the client).
 pub const fn signs_in_in_the_browser(kind: Storage) -> bool {
     matches!(kind, Storage::Oxicloud | Storage::Nextcloud)
+}
+
+/// What the secret a form asks for is called on a kind of server (never the account password).
+pub const fn secret_name(kind: Storage) -> &'static str {
+    match kind {
+        Storage::Owncloud => "app password",
+        Storage::Opencloud => "app token",
+        Storage::Oxicloud | Storage::Nextcloud | Storage::Webdav => "app or WebDAV password",
+    }
+}
+
+/// Where the person makes the secret, for a kind that has one place for it: the form's hint, the
+/// Connect sheet's note when that kind was found, and what signing out says.
+pub const fn secret_where(kind: Storage) -> Option<&'static str> {
+    match kind {
+        Storage::Owncloud => Some("in ownCloud under Settings › Security"),
+        Storage::Opencloud => Some("in OpenCloud under Account › App Tokens"),
+        Storage::Oxicloud | Storage::Nextcloud | Storage::Webdav => None,
+    }
+}
+
+/// The note under a server that was found and signs in with a form (ownCloud, OpenCloud): what to
+/// make, and where. The browser kinds have their own note.
+pub fn found_note(kind: Storage) -> Option<String> {
+    secret_where(kind).map(|place| format!("You sign in with an {} you make {place}, never your account password.", secret_name(kind)))
+}
+
+/// What signing out of an app password or token the person made says, by kind; `None` where the
+/// client ends it on the server itself (Nextcloud deletes the one it made for this computer).
+pub fn signed_out_note(kind: Storage) -> Option<String> {
+    match (kind, secret_where(kind)) {
+        (Storage::Nextcloud, _) => None,
+        (_, Some(place)) => Some(format!("Signed out on this computer. The {} stays valid until you remove it {place}.", secret_name(kind))),
+        (_, None) => Some("Signed out on this computer. The app password stays valid on the server until you remove it there.".to_owned()),
+    }
 }
 
 /// A server found at the address: the kind it says it is, and its name with its version.
@@ -419,7 +453,8 @@ impl Flow {
     }
 }
 
-/// Why a server gets download only, said as what it did (the panel's first words).
+/// Why a server gets download only, said as what it did (the panel's first words), where the
+/// check measured it.
 pub fn download_only_cause(caps: Option<&Capabilities>) -> &'static str {
     match caps {
         Some(c) if matches!(c.create_if_absent, Guard::Ignored) || matches!(c.replace_if_match, Guard::Ignored) => {
@@ -434,8 +469,18 @@ pub fn download_only_cause(caps: Option<&Capabilities>) -> &'static str {
 }
 
 /// The Download-only panel's sentence (docs/WEBDAV-STORAGE.md § 11), with the cause the check found.
+/// Where the measurements alone would allow two-way and only the profile's ceiling lowered the
+/// mode (OpenCloud on a day it passes every step, § 16, Q1), the ceiling's own reason is the cause.
 pub fn download_only_words(caps: Option<&Capabilities>) -> String {
-    format!("{}, so CraftCloud won't upload to it: files come down to this computer, and changes made here stay here.", download_only_cause(caps))
+    const AFTER: &str = "files come down to this computer, and changes made here stay here.";
+    if let Some(c) = caps
+        && let Some(lowered) = &c.lowered
+        && mode_for(&Capabilities { lowered: None, ..c.clone() }) == Mode::TwoWay
+    {
+        let why = lowered.why.trim().trim_end_matches('.');
+        return format!("{why}: {AFTER}");
+    }
+    format!("{}, so CraftCloud won't upload to it: {AFTER}", download_only_cause(caps))
 }
 
 /// The Not-possible panel's sentence (§ 11): the approved one where the server lists files without
@@ -648,11 +693,85 @@ mod tests {
         assert!(!flow.is_waiting());
     }
 
-    /// The picker offers only the kinds this build syncs with, CraftCloud's own first.
+    /// The picker offers the kinds this build syncs with, CraftCloud's own first, as the frame
+    /// `v2-desktop-connect-kind` has them, each with how one signs in.
     #[test]
     fn the_picker_offers_the_kinds_with_a_driver() {
-        assert_eq!(KINDS, [Storage::Oxicloud, Storage::Nextcloud, Storage::Webdav]);
-        assert_eq!(KINDS.map(kind_name), ["CraftCloud", "Nextcloud", "Other WebDAV server"]);
+        assert_eq!(KINDS, [Storage::Oxicloud, Storage::Nextcloud, Storage::Owncloud, Storage::Opencloud, Storage::Webdav]);
+        assert_eq!(KINDS.map(kind_name), ["CraftCloud", "Nextcloud", "ownCloud", "OpenCloud", "Other WebDAV server"]);
+        assert_eq!(
+            KINDS.map(sign_in_words),
+            [
+                "Sign in in the browser",
+                "Sign in in the browser",
+                "An app password from Settings › Security",
+                "An app token from Account › App Tokens",
+                "The WebDAV address, a user name and a password",
+            ]
+        );
+    }
+
+    /// ownCloud and OpenCloud found at the address: the way on is their form (a user name and an
+    /// app password or token), never a browser sign-in, and the form sends the server's address.
+    #[test]
+    fn a_found_owncloud_or_opencloud_signs_in_with_a_form() {
+        for (kind, name) in [(Storage::Owncloud, "ownCloud 10.15.3"), (Storage::Opencloud, "OpenCloud 9.1.1")] {
+            let found = Found { kind, name: name.into() };
+            let mut flow = Flow::default();
+            flow.on(Event::Look);
+            flow.on(Event::News(News::Detected(Some(found.clone()))));
+            assert_eq!(flow.stage(), &Stage::Found(found.clone()));
+            assert_eq!(flow.on(Event::Continue), Effect::None, "{kind:?}: no browser");
+            assert_eq!(flow.stage(), &Stage::Form { kind, found: Some(found.clone()) });
+            assert!(!signs_in_in_the_browser(kind));
+            assert_eq!(flow.on(Event::Continue), Effect::Password(kind));
+            assert_eq!(flow.on(Event::News(News::SignedIn(account(kind)))), Effect::Keep(account(kind)));
+            // The picker from the form starts on the kind found.
+            let mut flow = at(Stage::Form { kind, found: Some(found.clone()) });
+            flow.on(Event::PickOther);
+            assert_eq!(flow.stage(), &Stage::Picker { found: Some(found), chosen: kind });
+        }
+    }
+
+    /// Where the secret is made, said the same way in the form's note and on signing out; never
+    /// the account password.
+    #[test]
+    fn the_secret_is_named_and_placed_per_kind() {
+        assert_eq!(
+            found_note(Storage::Owncloud).as_deref(),
+            Some("You sign in with an app password you make in ownCloud under Settings › Security, never your account password.")
+        );
+        assert_eq!(
+            found_note(Storage::Opencloud).as_deref(),
+            Some("You sign in with an app token you make in OpenCloud under Account › App Tokens, never your account password.")
+        );
+        assert_eq!(found_note(Storage::Nextcloud), None);
+        assert_eq!(
+            signed_out_note(Storage::Owncloud).as_deref(),
+            Some("Signed out on this computer. The app password stays valid until you remove it in ownCloud under Settings › Security.")
+        );
+        assert_eq!(
+            signed_out_note(Storage::Opencloud).as_deref(),
+            Some("Signed out on this computer. The app token stays valid until you remove it in OpenCloud under Account › App Tokens.")
+        );
+        assert_eq!(
+            signed_out_note(Storage::Webdav).as_deref(),
+            Some("Signed out on this computer. The app password stays valid on the server until you remove it there.")
+        );
+        assert_eq!(signed_out_note(Storage::Nextcloud), None, "the client ends Nextcloud's itself");
+    }
+
+    /// A profile's ceiling (OpenCloud): where a measurement explains download only, the panel says
+    /// that (the approved frame); where only the ceiling does, its own reason.
+    #[test]
+    fn the_download_only_panel_gives_the_ceilings_reason_where_nothing_measured_explains_it() {
+        let why = "OpenCloud's write guards don't hold under a race (two guarded uploads or moves at once can both succeed; reva#959, reva#961), which the check can't measure, so nothing is written to it until that is fixed upstream";
+        let lowered = Some(crate::storage::Lowered { to: Mode::DownloadOnly, why: why.into() });
+        let ceiling_only = Capabilities { lowered: lowered.clone(), ..Capabilities::oxicloud() };
+        assert_eq!(mode_for(&ceiling_only), Mode::DownloadOnly);
+        assert_eq!(download_only_words(Some(&ceiling_only)), format!("{why}: files come down to this computer, and changes made here stay here."));
+        let measured_too = Capabilities { create_if_absent: Guard::Ignored, lowered, ..Capabilities::oxicloud() };
+        assert!(download_only_words(Some(&measured_too)).starts_with("This server overwrote a file it was asked to leave alone, so CraftCloud"));
     }
 
     #[test]

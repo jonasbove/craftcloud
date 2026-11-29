@@ -349,9 +349,14 @@ impl<H: DesktopHost> DesktopApp<H> {
         let host = self.typed_host();
         let plain = ServerUrl::parse(&self.form.server).is_ok_and(|u| u.is_plain_http());
         let (mut go, mut other, mut edited) = (false, false, false);
-        let steps = if area.width() < 760.0 { ["", "", ""] } else { ["Server", "Browser", "Folders"] };
+        // A kind with a form (ownCloud, OpenCloud) goes on to it: step 2 is "Sign in", as on the
+        // forms, and the way on is Continue with the arrow; only the browser kinds open a browser.
+        let browser = connect::signs_in_in_the_browser(found.kind);
+        let second = if browser { "Browser" } else { "Sign in" };
+        let steps = if area.width() < 760.0 { ["", "", ""] } else { ["Server", second, "Folders"] };
         let hero = Hero { title: "Connect to CraftCloud", caption: "Step 1 of 3 · Server", keep_case: false };
-        let way_on = if connect::signs_in_in_the_browser(found.kind) { "Sign in in the browser" } else { "Continue" };
+        let (way_on, icon) = if browser { ("Sign in in the browser", Icon::External) } else { ("Continue", Icon::Arrow) };
+        let note = if browser { Some(FOUND_NOTE.to_owned()) } else { connect::found_note(found.kind) };
         chrome::sheet(ui, area, vec2(640.0, 400.0), &hero, |ui, part| match part {
             Part::HeroRight => chrome::step_cells(ui, &steps, 0),
             Part::Body => {
@@ -360,9 +365,9 @@ impl<H: DesktopHost> DesktopApp<H> {
                 ui.add_space(10.0);
                 let how = if plain { " over http:// (not encrypted)" } else { "" };
                 badge_line(ui, "Found", t.good, &format!("{} at {host}{how}", found.name));
-                if connect::signs_in_in_the_browser(found.kind) {
+                if let Some(note) = &note {
                     ui.add_space(2.0);
-                    small(ui, FOUND_NOTE);
+                    small(ui, note);
                 }
                 ui.add_space(8.0);
                 other = link(ui, ANOTHER_KIND).clicked();
@@ -376,7 +381,7 @@ impl<H: DesktopHost> DesktopApp<H> {
                     self.host.quit();
                 }
             }
-            Part::ActionsRight => go = push(ui, way_on, Kind::Primary, Some(Icon::External), true),
+            Part::ActionsRight => go = push(ui, way_on, Kind::Primary, Some(icon), true),
         });
         if edited {
             // Another address: what was found says nothing about it.
@@ -451,26 +456,22 @@ impl<H: DesktopHost> DesktopApp<H> {
     /// the sign-in is on its way.
     fn form_ui(&mut self, ui: &mut Ui, area: Rect, kind: Storage, found: Option<&Found>, busy: bool) {
         let t = Look::get(ui.ctx());
-        let (title, secret_label, hint, height) = match kind {
-            Storage::Webdav => {
-                ("Your WebDAV server", "App or WebDAV password", "An app or WebDAV password, not your account password.".to_owned(), 520.0)
-            }
-            Storage::Opencloud => (
-                "Sign in to OpenCloud",
-                "App token",
-                "Make one in OpenCloud under Account › App Tokens and paste it here: an app token, not your account password.".to_owned(),
-                460.0,
-            ),
-            other => (
-                if other == Storage::Owncloud { "Sign in to ownCloud" } else { "Sign in" },
-                "App password",
-                format!(
-                    "Make one in {} under Settings › Security and paste it here: an app password, not your account password.",
-                    connect::kind_name(other)
-                ),
-                460.0,
-            ),
+        // The secret is never the account password: the field is named for what the server makes
+        // (frames `v2-desktop-connect-webdav`, `-app-password`, `-app-token`), and says where.
+        let name = connect::secret_name(kind);
+        let hint = match connect::secret_where(kind) {
+            Some(place) => format!("Make one {place} and paste it here: an {name}, not your account password."),
+            None => format!("An {name}, not your account password."),
         };
+        let mut secret_label = name.to_owned();
+        secret_label[..1].make_ascii_uppercase();
+        let (title, height) = match kind {
+            Storage::Webdav => ("Your WebDAV server", 520.0),
+            Storage::Owncloud => ("Sign in to ownCloud", 460.0),
+            Storage::Opencloud => ("Sign in to OpenCloud", 460.0),
+            Storage::Oxicloud | Storage::Nextcloud => ("Sign in", 460.0),
+        };
+        let secret_label = secret_label.as_str();
         let server = self.server_words(kind, found);
         let (mut go, mut back, mut other) = (false, false, false);
         let steps = if area.width() < 760.0 { ["", "", ""] } else { ["Server", "Sign in", "Folders"] };

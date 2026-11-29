@@ -10,9 +10,9 @@ use craftcloud_core::storage::Mode;
 use craftcloud_core::storage::probe::fake::{FakeDav, Flags};
 use craftcloud_core::sync::{ClientSettings, Storage};
 
-use super::{Connector, NO_SIGN_IN, Opener, Stores};
+use super::{Connector, NO_SIGN_IN, NO_SUCH_SIGN_IN, Opener, Stores};
 use crate::experimental;
-use crate::fake_server::{FakeServer, Seen};
+use crate::fake_server::{Answer, FakeServer, Seen};
 use crate::secrets::{Credential, TokenStore};
 use crate::storage::probe::{Limits, load_check};
 use crate::storage::webdav::tests::scripted;
@@ -301,10 +301,9 @@ fn check_again_probes_instead_of_reading_the_saved_check() {
     assert_eq!(news_until(&mut c, ended), [News::Failed(Failure::Refused(NO_SIGN_IN.into()))]);
 }
 
-/// Without the opt-in nothing is sent and every ask answers the refusal; with it, a kind that
-/// has no driver yet says so.
+/// Without the opt-in nothing is sent and every ask answers the refusal, for every kind.
 #[test]
-fn nothing_runs_without_the_opt_in_and_a_kind_without_a_driver_says_so() {
+fn nothing_runs_without_the_opt_in() {
     let (server, _dav) = nextcloud(Flags::default());
     let dir = tempfile::tempdir().unwrap();
     let (mut c, opened) = connector(dir.path(), false);
@@ -312,6 +311,8 @@ fn nothing_runs_without_the_opt_in_and_a_kind_without_a_driver_says_so() {
         Ask::Detect { address: server.url.clone() },
         Ask::Browser { kind: Storage::Nextcloud, address: server.url.clone() },
         password(Storage::Webdav, &format!("{}{BASE_PATH}/", server.url)),
+        password(Storage::Owncloud, &server.url),
+        password(Storage::Opencloud, &server.url),
         Ask::Recheck,
         Ask::Folders,
     ] {
@@ -322,16 +323,167 @@ fn nothing_runs_without_the_opt_in_and_a_kind_without_a_driver_says_so() {
     assert!(server.seen().is_empty(), "nothing was sent: {:?}", server.seen());
     assert_eq!(opened.load(Ordering::SeqCst), 0);
     assert!(saved(dir.path(), &server.url).is_none());
+}
 
-    let (mut c, _) = connector(dir.path(), true);
-    for kind in [Storage::Owncloud, Storage::Opencloud] {
-        if experimental::allowed(&ClientSettings { storage: kind, ..ClientSettings::default() }, true).is_ok() {
-            continue; // this kind has its driver by now
+/// A sign-in a kind doesn't have (a password form for CraftCloud's own server, a browser sign-in
+/// for ownCloud or OpenCloud) is refused before anything is sent; the window never asks for one.
+#[test]
+fn a_sign_in_a_kind_does_not_have_is_refused() {
+    let server = FakeServer::start(|_: &Seen| (500, String::new()));
+    let dir = tempfile::tempdir().unwrap();
+    let (mut c, opened) = connector(dir.path(), true);
+    for ask in [
+        password(Storage::Oxicloud, &server.url),
+        Ask::Browser { kind: Storage::Owncloud, address: server.url.clone() },
+        Ask::Browser { kind: Storage::Opencloud, address: server.url.clone() },
+    ] {
+        c.ask(ask.clone(), &ClientSettings::default(), "Laptop");
+        assert_eq!(news_until(&mut c, ended), [News::Failed(Failure::NotAllowed(NO_SUCH_SIGN_IN.into()))], "{ask:?}");
+    }
+    assert!(server.seen().is_empty(), "nothing was sent: {:?}", server.seen());
+    assert_eq!(opened.load(Ordering::SeqCst), 0);
+}
+
+/// An ownCloud-shaped scripted server (`/remote.php/dav/files/john`).
+fn owncloud() -> (FakeServer, Arc<Mutex<FakeDav>>) {
+    let (server, dav) = scripted(Flags { owncloud: true, ..Flags::default() });
+    dav.lock().unwrap().origin = server.url.clone();
+    (server, dav)
+}
+
+/// The scripted OpenCloud's personal space (its base path's last segment is the drive id).
+const DRIVE: &str = "5d90215b$4ed81edc";
+
+/// An OpenCloud-shaped scripted server, its personal space the base, as the flags say.
+fn opencloud(flags: Flags) -> (FakeServer, Arc<Mutex<FakeDav>>) {
+    let dav = Arc::new(Mutex::new(FakeDav::new(&format!("/remote.php/dav/spaces/{DRIVE}"), Flags { opencloud: true, ..flags })));
+    let shared = Arc::clone(&dav);
+    let server = FakeServer::start_full(move |seen: &Seen| {
+        let mut dav = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let resp = dav.answer(&seen.method, &seen.path, &seen.headers, seen.body.as_bytes());
+        let mut answer = Answer::new(resp.status, String::from_utf8_lossy(&resp.body).into_owned());
+        for (name, value) in resp.headers {
+            answer = answer.header(&name, value);
         }
+        answer
+    });
+    dav.lock().unwrap().origin = server.url.clone();
+    (server, dav)
+}
+
+/// ownCloud, as `craftcloud login --kind owncloud` does it: detected by its `status.php`, signed in
+/// with the user name and an app password (one request shows they work and gives the user id),
+/// kept, and checked with the ownCloud profile (the server's own trash and versions), two-way.
+#[test]
+fn an_owncloud_is_detected_signed_in_with_an_app_password_and_checked() {
+    let (server, dav) = owncloud();
+    dav.lock().unwrap().add_folder("Documents", None);
+    let dir = tempfile::tempdir().unwrap();
+    let (mut c, opened) = connector(dir.path(), true);
+    c.ask(Ask::Detect { address: server.url.clone() }, &ClientSettings::default(), "Laptop");
+    let news = news_until(&mut c, ended);
+    let [News::Detected(Some(found))] = &news[..] else { panic!("{news:?}") };
+    assert_eq!(found.kind, Storage::Owncloud);
+    assert!(found.name.starts_with("ownCloud 10"), "{found:?}");
+
+    c.ask(password(Storage::Owncloud, &server.url), &ClientSettings::default(), "Laptop");
+    let news = news_until(&mut c, ended);
+    let News::SignedIn(account) = &news[0] else { panic!("{news:?}") };
+    assert_eq!(
+        (account.kind, account.server.as_str(), account.dav_url.as_str(), account.user.as_str()),
+        (Storage::Owncloud, server.url.as_str(), format!("{}{BASE_PATH}/", server.url).as_str(), "john")
+    );
+    assert_eq!(news.last(), Some(&News::Checked { mode: Mode::TwoWay, folders: vec!["Documents".into()] }), "{news:?}");
+    assert!(!format!("{news:?}").contains("SECRET-app-pw"));
+    assert_eq!(opened.load(Ordering::SeqCst), 0, "no browser");
+    assert_eq!(saved(dir.path(), &server.url), Some(Credential::AppPassword { user: "john".into(), secret: "SECRET-app-pw".into() }));
+    let check = c.check().unwrap();
+    let row = |what: &str| check.checks.iter().find(|r| r.check.starts_with(what)).map(|r| r.result.clone()).unwrap_or_default();
+    assert_eq!(row("Where a delete goes"), "the server's own trash");
+    assert_eq!(row("Where the bytes"), "the server's own versions");
+    // The engine's driver from the saved settings gets the ownCloud profile too.
+    let settings =
+        ClientSettings { server: server.url.clone(), storage: Storage::Owncloud, dav_url: account.dav_url.clone(), ..ClientSettings::default() };
+    let (driver, check) = c.driver(&settings, "Laptop")().unwrap();
+    assert_eq!((driver.base().url(), check.mode), (account.dav_url.as_str(), Mode::TwoWay));
+}
+
+/// OpenCloud, as `craftcloud login --kind opencloud` does it: detected, signed in with the user
+/// name and an app token, the personal space from the Graph API as the WebDAV base, and checked
+/// with the OpenCloud profile: download only even though this server honours every guard the
+/// check tries (the profile's ceiling, § 16, Q1), its reason kept for the panel.
+#[test]
+fn an_opencloud_is_signed_in_with_an_app_token_and_is_download_only() {
+    let (server, dav) = opencloud(Flags::default());
+    dav.lock().unwrap().add_folder("Documents", None);
+    let dir = tempfile::tempdir().unwrap();
+    let (mut c, opened) = connector(dir.path(), true);
+    c.ask(Ask::Detect { address: server.url.clone() }, &ClientSettings::default(), "Laptop");
+    let news = news_until(&mut c, ended);
+    let [News::Detected(Some(found))] = &news[..] else { panic!("{news:?}") };
+    assert_eq!((found.kind, found.name.as_str()), (Storage::Opencloud, "OpenCloud 9.1.1"));
+
+    let token =
+        Ask::Password { kind: Storage::Opencloud, address: server.url.clone(), user: "john".into(), secret: Secret("SECRET-app-token".into()) };
+    c.ask(token, &ClientSettings::default(), "Laptop");
+    let news = news_until(&mut c, ended);
+    let News::SignedIn(account) = &news[0] else { panic!("{news:?}") };
+    let space = format!("{}/remote.php/dav/spaces/{DRIVE}/", server.url);
+    assert_eq!(
+        (account.kind, account.server.as_str(), account.dav_url.as_str(), account.user.as_str()),
+        (Storage::Opencloud, server.url.as_str(), space.as_str(), "john")
+    );
+    assert_eq!(news.last(), Some(&News::Checked { mode: Mode::DownloadOnly, folders: vec!["Documents".into()] }), "{news:?}");
+    assert!(!format!("{news:?}").contains("SECRET-app-token"));
+    assert_eq!(opened.load(Ordering::SeqCst), 0, "no browser");
+    assert_eq!(saved(dir.path(), &server.url), Some(Credential::AppPassword { user: "john".into(), secret: "SECRET-app-token".into() }));
+    let check = c.check().unwrap();
+    let caps = check.capabilities.clone().unwrap();
+    assert_eq!(caps.lowered.as_ref().map(|l| l.to), Some(Mode::DownloadOnly));
+    let words = craftcloud_core::connect::download_only_words(Some(&caps));
+    assert!(words.starts_with("OpenCloud's write guards don't hold under a race"), "{words}");
+    assert!(check.checks.iter().any(|r| r.check == "Known about this kind of server"), "{:?}", check.checks);
+    assert_eq!(load_check(dir.path()).map(|c| c.mode), Some(Mode::DownloadOnly));
+    // Measured as the real one is (`If-None-Match: *` ignored): the measured cause leads.
+    let (server, _dav) = opencloud(Flags { ignores_if_none_match: true, ..Flags::default() });
+    let dir = tempfile::tempdir().unwrap();
+    let (mut c, _) = connector(dir.path(), true);
+    c.ask(password(Storage::Opencloud, &server.url), &ClientSettings::default(), "Laptop");
+    let news = news_until(&mut c, ended);
+    assert!(matches!(news.last(), Some(News::Checked { mode: Mode::DownloadOnly, .. })), "{news:?}");
+    let words = craftcloud_core::connect::download_only_words(c.check().unwrap().capabilities.as_ref());
+    assert!(words.starts_with("This server overwrote a file it was asked to leave alone"), "{words}");
+}
+
+/// A refused app password (ownCloud) or app token (OpenCloud) is said in the kind's own word, and
+/// nothing is kept or checked; a missing one names where it is made.
+#[test]
+fn a_refused_app_password_or_token_is_said_and_nothing_is_kept() {
+    let server = FakeServer::start(|_: &Seen| (401, String::new()));
+    let dir = tempfile::tempdir().unwrap();
+    let (mut c, _) = connector(dir.path(), true);
+    for (kind, word) in [(Storage::Owncloud, "app password"), (Storage::Opencloud, "app token")] {
         c.ask(password(kind, &server.url), &ClientSettings::default(), "Laptop");
-        assert_eq!(news_until(&mut c, ended), [News::Failed(Failure::NotAllowed(experimental::NOT_YET.into()))], "{kind:?}");
+        let news = news_until(&mut c, ended);
+        assert_eq!(news, [News::Failed(Failure::Refused(format!("{} refused the user name or {word}.", server.url)))], "{kind:?}");
+        assert!(!format!("{news:?}").contains("SECRET-app-pw"));
     }
     assert!(saved(dir.path(), &server.url).is_none());
+    assert!(load_check(dir.path()).is_none(), "no check without a sign-in");
+    for (kind, said) in [
+        (Storage::Owncloud, "Type the app password you made in ownCloud under Settings › Security."),
+        (Storage::Opencloud, "Type the app token you made in OpenCloud under Account › App Tokens."),
+    ] {
+        let empty = Ask::Password { kind, address: server.url.clone(), user: "john".into(), secret: Secret(String::new()) };
+        c.ask(empty, &ClientSettings::default(), "Laptop");
+        assert_eq!(news_until(&mut c, ended), [News::Failed(Failure::Address(said.into()))]);
+    }
+    // A password over plain http to another computer is refused for these kinds too.
+    for kind in [Storage::Owncloud, Storage::Opencloud] {
+        c.ask(password(kind, "http://cloud.example.org"), &ClientSettings::default(), "Laptop");
+        let news = news_until(&mut c, ended);
+        assert!(matches!(&news[..], [News::Failed(Failure::Address(why))] if why.contains("never sent over plain http")), "{news:?}");
+    }
 }
 
 /// The engine's driver comes from the saved settings and sign-in, on the engine's thread.

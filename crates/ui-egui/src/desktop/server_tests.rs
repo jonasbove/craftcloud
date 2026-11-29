@@ -42,9 +42,40 @@ fn nextcloud() -> Found {
     Found { kind: Storage::Nextcloud, name: "Nextcloud 31.0.14".into() }
 }
 
+fn owncloud() -> Found {
+    Found { kind: Storage::Owncloud, name: "ownCloud 10.15.3".into() }
+}
+
+fn opencloud() -> Found {
+    Found { kind: Storage::Opencloud, name: "OpenCloud 9.1.1".into() }
+}
+
 fn account(kind: Storage) -> Account {
-    let dav_url = if kind == Storage::Webdav { format!("{SERVER}/dav/") } else { format!("{SERVER}/remote.php/dav/files/john/") };
+    let dav_url = match kind {
+        Storage::Webdav => format!("{SERVER}/dav/"),
+        Storage::Opencloud => format!("{SERVER}/remote.php/dav/spaces/5d90215b$4ed81edc/"),
+        _ => format!("{SERVER}/remote.php/dav/files/john/"),
+    };
     Account { kind, server: SERVER.into(), dav_url, user: "john".into() }
+}
+
+/// The OpenCloud profile's ceiling (`craftcloud_native::storage::profile::opencloud::LOWERED_WHY`).
+const OPENCLOUD_WHY: &str = "OpenCloud's write guards don't hold under a race (two guarded uploads or moves at once can both succeed; reva#959, reva#961), which the check can't measure, so nothing is written to it until that is fixed upstream";
+
+/// What the check records on an OpenCloud: `caps` as measured, with the profile's ceiling.
+fn opencloud_check(caps: Capabilities) -> StoredCheck {
+    let lowered = Some(craftcloud_core::storage::Lowered { to: Mode::DownloadOnly, why: OPENCLOUD_WHY.into() });
+    check_of(Capabilities { lowered, quota: Quota::WebDavProps, ..caps }, "9.1.1", &account(Storage::Opencloud).dav_url)
+}
+
+/// An OpenCloud as it measures today (`If-None-Match: *` ignored, § 5), the frame's case.
+fn opencloud_measured_check() -> StoredCheck {
+    opencloud_check(Capabilities { create_if_absent: Guard::Ignored, ..nextcloud_caps() })
+}
+
+/// An OpenCloud that passes every step: download only by the ceiling alone.
+fn opencloud_ceiling_check() -> StoredCheck {
+    opencloud_check(nextcloud_caps())
 }
 
 /// What the check measures on a Nextcloud 31 (§ 5).
@@ -120,6 +151,11 @@ fn form_events(kind: Storage) -> Vec<Event> {
     let mut events = found_events();
     events.extend([Event::PickOther, Event::Choose(kind), Event::Continue]);
     events
+}
+
+/// The way to a kind's form when the client found that kind at the address.
+fn found_form_events(found: Found) -> Vec<Event> {
+    vec![Event::Look, Event::News(News::Detected(Some(found))), Event::Continue]
 }
 
 fn checked_events(kind: Storage, mode: Mode) -> Vec<Event> {
@@ -226,6 +262,24 @@ pub(super) fn scenes() -> Vec<Scene> {
             fill(&mut app, Storage::Webdav);
             app
         }),
+        ("connect-found-owncloud", || at(vec![Event::Look, Event::News(News::Detected(Some(owncloud())))])),
+        ("connect-found-opencloud", || at(vec![Event::Look, Event::News(News::Detected(Some(opencloud())))])),
+        ("connect-owncloud", || {
+            let mut app = at(found_form_events(owncloud()));
+            fill(&mut app, Storage::Owncloud);
+            app
+        }),
+        ("connect-opencloud", || {
+            let mut app = at(found_form_events(opencloud()));
+            fill(&mut app, Storage::Opencloud);
+            app
+        }),
+        ("connect-opencloud-refused", || {
+            let mut app = at(found_form_events(opencloud()));
+            fill(&mut app, Storage::Opencloud);
+            app.error = Some(format!("{SERVER} refused the user name or app token."));
+            app
+        }),
         ("connect-their-browser", || {
             let mut events = found_events();
             events.extend([Event::Continue, Event::News(News::Browser { url: format!("{SERVER}/login/v2/flow/k3Vd9sQ2"), opened: true })]);
@@ -241,6 +295,12 @@ pub(super) fn scenes() -> Vec<Scene> {
             signed_in_at(Storage::Webdav, events, None)
         }),
         ("check-download-only", || signed_in_at(Storage::Webdav, checked_events(Storage::Webdav, Mode::DownloadOnly), Some(download_only_check()))),
+        ("check-download-only-opencloud", || {
+            signed_in_at(Storage::Opencloud, checked_events(Storage::Opencloud, Mode::DownloadOnly), Some(opencloud_measured_check()))
+        }),
+        ("check-download-only-opencloud-ceiling", || {
+            signed_in_at(Storage::Opencloud, checked_events(Storage::Opencloud, Mode::DownloadOnly), Some(opencloud_ceiling_check()))
+        }),
         ("check-not-possible", || signed_in_at(Storage::Webdav, checked_events(Storage::Webdav, Mode::Refused), Some(refused_check()))),
         ("check-not-possible-checked", || {
             let mut app = signed_in_at(Storage::Webdav, checked_events(Storage::Webdav, Mode::Refused), Some(refused_check()));
@@ -256,6 +316,17 @@ pub(super) fn scenes() -> Vec<Scene> {
         ("settings-server-download-only", || {
             let mut app = syncing(Storage::Webdav, Mode::DownloadOnly, download_only_check());
             app.overlay = Some(Overlay::Settings);
+            app
+        }),
+        ("settings-server-opencloud", || {
+            let mut app = syncing(Storage::Opencloud, Mode::DownloadOnly, opencloud_ceiling_check());
+            app.overlay = Some(Overlay::Settings);
+            app
+        }),
+        ("settings-checked-opencloud", || {
+            let mut app = syncing(Storage::Opencloud, Mode::DownloadOnly, opencloud_ceiling_check());
+            app.overlay = Some(Overlay::Settings);
+            app.checked_open = true;
             app
         }),
         ("settings-checked", || {
@@ -452,23 +523,22 @@ fn a_nextcloud_is_found_signed_in_to_in_the_browser_checked_and_synced() {
     assert!(h.state().screen == Screen::Main(Tab::Activity));
 }
 
-/// "Another kind of server": the kinds this build syncs with and how one signs in to each, the
-/// one found marked, and a row chosen; Continue leads to its form, Back to what was found.
-/// ownCloud and OpenCloud have no driver yet, so the picker doesn't offer them.
+/// "Another kind of server": the kinds this build syncs with and how one signs in to each (frame
+/// `v2-desktop-connect-kind`), the one found marked, and a row chosen; Continue leads to its
+/// form, Back to what was found.
 #[test]
 fn the_picker_lists_the_kinds_and_leads_to_their_forms() {
     let mut h = harness(at(found_events()));
     h.get_by_label("Another kind of server").click();
     h.run();
     h.get_by_label("KIND OF SERVER");
-    for kind in ["CraftCloud", "Nextcloud", "Other WebDAV server"] {
+    for kind in ["CraftCloud", "Nextcloud", "ownCloud", "OpenCloud", "Other WebDAV server"] {
         h.get_by_role_and_label(Role::RadioButton, kind);
     }
     assert_eq!(h.query_all_by_label("Sign in in the browser").count(), 2, "CraftCloud and Nextcloud");
+    h.get_by_label("An app password from Settings › Security");
+    h.get_by_label("An app token from Account › App Tokens");
     h.get_by_label("The WebDAV address, a user name and a password");
-    for later in ["ownCloud", "OpenCloud", "An app password from Settings › Security", "An app token from Account › App Tokens"] {
-        assert!(h.query_by_label(later).is_none(), "{later} isn't offered before its driver lands");
-    }
     h.get_by_label("FOUND");
     h.get_by_role_and_label(Role::RadioButton, "Other WebDAV server").click();
     h.run();
@@ -501,6 +571,127 @@ fn the_picker_needs_an_address_for_a_known_kind() {
     h.run();
     h.get_by_label("Use an http:// or https:// address, not ftp://.");
     h.get_by_label("KIND OF SERVER");
+}
+
+/// Every label on the screen that speaks of an account password says it is never asked for.
+fn never_asks_for_the_account_password(h: &H) {
+    for node in h.root().children_recursive() {
+        let label = node.accesskit_node().label().unwrap_or_default().to_lowercase();
+        if label.contains("account password") {
+            assert!(label.contains("not your account password") || label.contains("never your account password"), "{label}");
+        }
+        assert_ne!(label, "password", "a bare password field");
+    }
+}
+
+/// ownCloud and OpenCloud found at the address: the sheet names them, says what to make and
+/// where, and goes on to their form, never to a browser. The form asks for the user name and the
+/// app password (ownCloud) or app token (OpenCloud), never the account password, and sends the
+/// server's address with what was typed, once.
+#[test]
+fn a_found_owncloud_or_opencloud_signs_in_with_an_app_password_or_token() {
+    for (found, title, field, hint, note) in [
+        (
+            owncloud(),
+            "Sign in to ownCloud",
+            "APP PASSWORD",
+            "Make one in ownCloud under Settings › Security and paste it here: an app password, not your account password.",
+            "You sign in with an app password you make in ownCloud under Settings › Security, never your account password.",
+        ),
+        (
+            opencloud(),
+            "Sign in to OpenCloud",
+            "APP TOKEN",
+            "Make one in OpenCloud under Account › App Tokens and paste it here: an app token, not your account password.",
+            "You sign in with an app token you make in OpenCloud under Account › App Tokens, never your account password.",
+        ),
+    ] {
+        let kind = found.kind;
+        let mut h = harness(at(vec![Event::Look, Event::News(News::Detected(Some(found.clone())))]));
+        h.get_by_label("FOUND");
+        let named = format!("{} at {HOST}", found.name);
+        h.get_by_label(named.as_str());
+        h.get_by_label(note);
+        assert!(h.query_by_label("Sign in in the browser").is_none(), "{kind:?}: no browser sign-in");
+        never_asks_for_the_account_password(&h);
+        h.get_by_label("Continue").click();
+        h.run();
+        assert!(h.state().host.asks.is_empty(), "going to the form asks nothing of a server");
+
+        h.get_by_label(title);
+        h.get_by_label(named.as_str());
+        h.get_by_label("USER NAME");
+        h.get_by_label(field);
+        h.get_by_label(hint);
+        h.get_by_label("A password is never sent over plain http, except to this computer.");
+        assert!(h.query_by_label("WEBDAV ADDRESS").is_none(), "the server's address is enough");
+        never_asks_for_the_account_password(&h);
+
+        let secret = if kind == Storage::Owncloud { "SECRET-app-pw" } else { "SECRET-app-token" };
+        h.state_mut().form.user = "john".into();
+        h.state_mut().form.secret = secret.into();
+        h.run();
+        h.get_by_label("Continue").click();
+        h.run();
+        let asks = h.state().host.asks.clone();
+        let [Ask::Password { kind: asked, address, user, secret: sent }] = &asks[..] else { panic!("{asks:?}") };
+        assert_eq!((*asked, address.as_str(), user.as_str(), sent.0.as_str()), (kind, SERVER, "john", secret));
+        assert!(!format!("{asks:?}").contains(secret));
+        assert!(h.state().host.net.opened.is_empty(), "no browser was opened");
+        h.get_by_label("SIGNING IN…");
+
+        let refused = format!("{SERVER} refused the user name or {}.", craftcloud_core::connect::secret_name(kind));
+        h.state_mut().host.news.push(News::Failed(Failure::Refused(refused.clone())));
+        h.run();
+        h.get_by_label(refused.as_str());
+        h.get_by_label(title);
+
+        h.get_by_label("Continue").click();
+        h.run();
+        h.state_mut().host.news.push(News::SignedIn(account(kind)));
+        h.run();
+        assert!(h.state().form.secret.is_empty(), "the window forgets the secret once the host has kept it");
+        let kept = h.state().host.prefs_saved().expect("the account is saved");
+        assert_eq!((kept.storage, kept.dav_url.as_str()), (kind, account(kind).dav_url.as_str()));
+        h.get_by_label("Checking the server");
+    }
+}
+
+/// OpenCloud after the check: download only, with the reason the check found where it measured
+/// one (the approved frame's sentence), and the profile's ceiling where it is the only reason;
+/// the way on is to the folders, and "What was checked" has the ceiling's row.
+#[test]
+fn an_opencloud_is_download_only_and_says_why() {
+    let app = signed_in_at(Storage::Opencloud, checked_events(Storage::Opencloud, Mode::DownloadOnly), Some(opencloud_measured_check()));
+    let h = harness(app);
+    h.get_by_label("DOWNLOAD ONLY");
+    h.get_by_label("OpenCloud 9.1.1 at cloud.example.org");
+    h.get_by_label(
+        "This server overwrote a file it was asked to leave alone, so CraftCloud won't upload to it: files come down to this computer, and changes made here stay here.",
+    );
+
+    let app = signed_in_at(Storage::Opencloud, checked_events(Storage::Opencloud, Mode::DownloadOnly), Some(opencloud_ceiling_check()));
+    let mut h = harness(app);
+    h.get_by_label("DOWNLOAD ONLY");
+    let words = format!("{OPENCLOUD_WHY}: files come down to this computer, and changes made here stay here.");
+    h.get_by_label(words.as_str());
+    h.get_by_role_and_label(Role::Button, "What was checked").click();
+    h.run();
+    h.get_by_label("Known about this kind of server");
+    h.get_by_label("MODE: DOWNLOAD ONLY");
+    h.get_by_label("Done").click();
+    h.run();
+    h.get_by_label("Continue with download only").click();
+    h.run();
+    h.get_by_label("Choose what to sync");
+    h.get_by_label("Documents");
+
+    // Settings › Server says the same, with the kind and its version.
+    let mut app = syncing(Storage::Opencloud, Mode::DownloadOnly, opencloud_ceiling_check());
+    app.overlay = Some(Overlay::Settings);
+    let h = harness(app);
+    h.get_by_label("OpenCloud 9.1.1");
+    h.get_by_label_contains("OpenCloud's write guards don't hold under a race");
 }
 
 /// The WebDAV form sends what was typed, once; the password is never printed, a plain-http
@@ -828,11 +1019,22 @@ fn the_folders_tab_lists_through_the_host() {
     assert_eq!(editing.folders, [("Documents".to_owned(), true), ("Photos".to_owned(), false)]);
 }
 
-/// SIGN OUT from an app password the person made: forgotten here, and the note says it stays
-/// valid on the server. Nextcloud's is ended there by the host, so no note.
+/// SIGN OUT from an app password or token the person made: forgotten here, and the note says it
+/// stays valid, and where it is removed. Nextcloud's is ended there by the host, so no note.
 #[test]
 fn signing_out_says_what_happens_to_the_app_password() {
-    for (kind, note) in [(Storage::Webdav, true), (Storage::Nextcloud, false)] {
+    for (kind, note) in [
+        (Storage::Webdav, Some("Signed out on this computer. The app password stays valid on the server until you remove it there.")),
+        (
+            Storage::Owncloud,
+            Some("Signed out on this computer. The app password stays valid until you remove it in ownCloud under Settings › Security."),
+        ),
+        (
+            Storage::Opencloud,
+            Some("Signed out on this computer. The app token stays valid until you remove it in OpenCloud under Account › App Tokens."),
+        ),
+        (Storage::Nextcloud, None),
+    ] {
         let mut app = syncing(kind, Mode::TwoWay, two_way_check());
         app.overlay = Some(Overlay::Settings);
         let mut h = harness(app);
@@ -840,8 +1042,11 @@ fn signing_out_says_what_happens_to_the_app_password() {
         h.run();
         assert_eq!(h.state().host.signed_out_times, 1);
         assert!(h.state().host.net.sent.is_empty(), "no logout call of CraftCloud's own");
-        let said = h.query_by_label("Signed out on this computer. The app password stays valid on the server until you remove it there.").is_some();
-        assert_eq!(said, note, "{kind:?}");
+        assert_eq!(h.state().note.as_deref(), note, "{kind:?}");
+        if let Some(note) = note {
+            h.get_by_label(note);
+        }
+        assert!(h.query_by_label_contains("stays valid").is_some() == note.is_some(), "{kind:?}");
         h.get_by_label("Connect to CraftCloud");
     }
 }

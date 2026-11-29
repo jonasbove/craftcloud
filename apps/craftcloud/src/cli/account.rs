@@ -53,7 +53,7 @@ pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option
         && experimental::experimental_webdav()
         && let Some(given) = server
         && let Ok(origin) = ServerUrl::parse(given)
-        && let Some((found, detected)) = detect_kind(&origin.to_string())
+        && let Some((found, detected)) = craftcloud_native::connect::detect_kind(origin.as_str())
     {
         if !ctx.json {
             eprintln!("{} at {origin}: signing in the way {} does.", detected.words(), found.words());
@@ -129,23 +129,6 @@ pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option
         }
         Ok(())
     }
-}
-
-/// Which known kind of server answers at `origin`, by its `status.php` (Nextcloud, ownCloud and
-/// OpenCloud all have one); `None` for CraftCloud's own server or any other. Only a suggestion:
-/// the check on connect measures what the server allows.
-fn detect_kind(origin: &str) -> Option<(Storage, craftcloud_core::api::nextcloud::Detected)> {
-    if let Some(detected) = nextcloud::detect(origin).or_else(|| owncloud::detect(origin)) {
-        let kind = if detected.is_nextcloud() {
-            Storage::Nextcloud
-        } else if detected.is_owncloud() {
-            Storage::Owncloud
-        } else {
-            return None;
-        };
-        return Some((kind, detected));
-    }
-    opencloud::detect(origin).map(|detected| (Storage::Opencloud, detected))
 }
 
 /// `login <webdav address> --kind webdav --user NAME`: another WebDAV server, with an app or
