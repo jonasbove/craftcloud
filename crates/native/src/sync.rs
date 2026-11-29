@@ -21,6 +21,7 @@ use craftcloud_core::api::auth::Tokens;
 use craftcloud_core::api::dav::{self, Write};
 use craftcloud_core::names::{self, NameRules, Platform};
 use craftcloud_core::reconcile::{self, Action, Known, LocalFile, RemoteFile, State, Tree};
+use craftcloud_core::storage::probe::older_than;
 use craftcloud_core::storage::{Mode, mode_for};
 use craftcloud_core::sync::{
     ActivityEvent, ActivityKind, ConflictCopy, FileStatus, Keep, LeftOut, MOVE_LAST_NOTICE_AFTER, MOVE_WARNS_AFTER, SyncPlan, SyncProgress,
@@ -581,6 +582,14 @@ impl<S: RemoteStorage> Engine<S> {
             let removed = sweep_stale_parts(&root, STALE_PART);
             if removed > 0 {
                 log::info!("removed {removed} leftover part files of downloads that never finished");
+            }
+            // The local trash's retention (files deleted in the cloud, both ways and under
+            // download only alike): its entries older than 30 days go, by this computer's clock,
+            // the one that named them. A failure never fails the cycle.
+            match sweep_local_trash(&root, jiff::Timestamp::now().as_second()) {
+                Ok(0) => {}
+                Ok(n) => log::info!("removed {n} items older than 30 days from the trash in the local folder"),
+                Err(e) => log::warn!("sweeping the trash in the local folder: {e}"),
             }
         }
         let saved = self.load().unwrap_or_default();
@@ -1195,15 +1204,6 @@ impl<S: RemoteStorage> Engine<S> {
                 let n = files.len();
                 Ok(Some((ActivityKind::Deleted, format!("folder with {n} file{}, to the cloud trash", if n == 1 { "" } else { "s" }))))
             }
-            Action::DeleteLocal(p) => {
-                match std::fs::remove_file(local_path(p)?) {
-                    Ok(()) => {}
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(e) => return Err(e.to_string()),
-                }
-                state.files.remove(p);
-                Ok(Some((ActivityKind::Deleted, "deleted in the cloud".into())))
-            }
             Action::MoveRemote { from, to, etag } => self.move_remote(root, from, to, etag, state),
             Action::MoveLocal { from, to } => {
                 let (src, dest) = (local_path(from)?, local_path(to)?);
@@ -1260,10 +1260,12 @@ impl<S: RemoteStorage> Engine<S> {
                 }
                 Ok(None)
             }
-            Action::TrashLocal(p) => {
+            // Deleted in the cloud, both ways and under download only alike: never removed for
+            // good here, but moved into `.craftcloud/trash/`, and only the version last synced: a
+            // change made here since the scan stays where it is (the next pass sees it as a file
+            // of this computer's and uploads it).
+            Action::DeleteLocal(p) | Action::TrashLocal(p) => {
                 let src = local_path(p)?;
-                // Only the version last synced: a change made here meanwhile stays where it is
-                // (the next pass sees it as a file of this computer's).
                 if !replaceable(&src, state.files.get(p)) {
                     return Ok(None);
                 }
@@ -1884,7 +1886,8 @@ fn describe(action: &Action) -> String {
         Action::Download(p) => format!("download {p}"),
         Action::Conflict(p) | Action::LocalConflict(p) => format!("compare {p}"),
         Action::DeleteRemote { path, .. } => format!("delete {path} in the cloud"),
-        Action::DeleteLocal(p) => format!("remove {p}"),
+        // Never a delete for good: two-way puts it in the local folder's own trash, as TrashLocal does.
+        Action::DeleteLocal(p) => format!("move {p} to the trash here"),
         Action::TrashLocal(p) => format!("move {p} to the trash here"),
         Action::DeleteRemoteFolder { path, .. } => format!("delete folder {path} in the cloud"),
         Action::MoveRemote { from, to, .. } => format!("move {from} to {to} in the cloud"),
@@ -2225,6 +2228,53 @@ fn local_trash_place(root: &Path, rel: &Path, device: &str) -> Result<PathBuf, S
         }
     }
     Err("no free place in the trash here".into())
+}
+
+/// Removes the entries of the local folder's own trash (`.craftcloud/trash/<time>-<device>/`, made
+/// by [`local_trash_place`] for files deleted in the cloud) older than
+/// [`dav::TRASH_RETAIN_SECS`] (30 days), as the client trash on a server does
+/// (docs/WEBDAV-STORAGE.md § 16, Q5), through the same rule ([`older_than`]). The age is the time
+/// in the entry's name against `now` (seconds since 1970), both this computer's clock: the clock
+/// that named the entry. Only folders whose name starts with a time are looked at: anything else
+/// in there (put there by hand, a name without a time, a symbolic link) stays, and so does an
+/// entry from the future (a clock set back). A trash folder that can't be read removes nothing
+/// (an error); one that isn't there is nothing to do. Returns how many entries went.
+fn sweep_local_trash(root: &Path, now: i64) -> Result<usize, String> {
+    let trash = root.join(dav::CRAFTCLOUD_DIR).join("trash");
+    let entries = match std::fs::read_dir(&trash) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut dated: Vec<(String, Option<i64>)> = Vec::new();
+    for entry in entries {
+        // One entry that can't be read is left; the rest still count.
+        let Ok(entry) = entry else { continue };
+        if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
+        // Only an entry in the layout `local_trash_place` makes, `<time>-<device>`: a folder put
+        // there by hand with a date-like name but no device stays.
+        if !is_trash_entry_name(&name) {
+            continue;
+        }
+        let at = crate::storage::webdav::entry_time(&name).parse::<jiff::Timestamp>().ok().map(|t| t.as_second());
+        dated.push((name, at));
+    }
+    let mut removed = 0;
+    for name in older_than(dated.iter().map(|(n, at)| (n.as_str(), *at)), Some(now), dav::TRASH_RETAIN_SECS) {
+        match std::fs::remove_dir_all(trash.join(&name)) {
+            Ok(()) => removed += 1,
+            Err(e) => log::warn!("couldn't remove {name} from the trash in the local folder: {e}"),
+        }
+    }
+    Ok(removed)
+}
+
+/// `20261117T143205Z-Laptop` (or `…-Laptop-2`): a time, a dash, and a device name after it.
+fn is_trash_entry_name(name: &str) -> bool {
+    !crate::storage::webdav::entry_time(name).is_empty() && name.get(15..17) == Some("Z-") && name.len() > 17
 }
 
 /// Whether a download may replace the local file at `dest`: it isn't there, or it is still the
@@ -3087,6 +3137,76 @@ mod tests {
         for (f, _, gone) in files {
             assert_eq!(root.join(f).exists(), !gone, "{f}");
         }
+    }
+
+    /// The local trash keeps a file deleted in the cloud 30 days: an entry past 30 days (by the
+    /// time in its name, against the clock given) goes with everything in it; one 30 days old to
+    /// the second, a newer one, one from the future, a name without a time and a plain file stay;
+    /// nothing outside the trash is touched. No trash folder is nothing to do.
+    #[test]
+    fn the_local_trash_keeps_thirty_days() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert_eq!(super::sweep_local_trash(root, 0), Ok(0), "no trash yet");
+        let trash = root.join(".craftcloud/trash");
+        let now: i64 = "2026-11-26T12:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
+        let entries = [
+            ("20261027T115959Z-Laptop", true),  // 30 days and a second
+            ("20261027T120000Z-Laptop", false), // 30 days to the second
+            ("20261120T080000Z-Laptop", false), // six days
+            ("20261201T000000Z-Laptop", false), // from the future
+            ("20200101T000000Z-Laptop-2", true),
+            ("20200101T000000Z", false),  // a date-like name made by hand: no device, so not an entry
+            ("20200101T000000Z-", false), // nor with an empty one
+            ("kept by hand", false),
+        ];
+        for (name, _) in entries {
+            std::fs::create_dir_all(trash.join(name).join("Docs")).unwrap();
+            std::fs::write(trash.join(name).join("Docs/f.txt"), name).unwrap();
+        }
+        std::fs::write(trash.join("20200101T000000Z-file"), "a plain file").unwrap();
+        std::fs::create_dir_all(root.join("Docs")).unwrap();
+        std::fs::write(root.join("Docs/20200101T000000Z-Laptop"), "a synced file").unwrap();
+        assert_eq!(super::sweep_local_trash(root, now), Ok(2));
+        for (name, gone) in entries {
+            assert_eq!(trash.join(name).exists(), !gone, "{name}");
+        }
+        assert!(trash.join("20200101T000000Z-file").exists(), "only entry folders");
+        assert!(root.join("Docs/20200101T000000Z-Laptop").exists(), "nothing outside the trash");
+    }
+
+    /// An entry made now (as a cycle's `local_trash_place` names it, by this computer's clock) is
+    /// never swept by a sweep on that same clock, however far that clock is set ahead.
+    #[test]
+    fn an_entry_made_now_is_never_swept() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let dest = super::local_trash_place(root, std::path::Path::new("Docs/f.txt"), "Laptop").unwrap();
+        std::fs::write(&dest, "f").unwrap();
+        assert_eq!(super::sweep_local_trash(root, jiff::Timestamp::now().as_second()), Ok(0));
+        assert!(dest.exists());
+    }
+
+    /// A trash folder that can't be read removes nothing: the sweep says so, and every entry
+    /// stays, however old.
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_local_trash_removes_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let trash = root.join(".craftcloud/trash");
+        std::fs::create_dir_all(trash.join("20200101T000000Z-Laptop/Docs")).unwrap();
+        std::fs::write(trash.join("20200101T000000Z-Laptop/Docs/f.txt"), "f").unwrap();
+        std::fs::set_permissions(&trash, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = std::fs::read_dir(&trash).is_ok();
+        let swept = super::sweep_local_trash(root, i64::MAX / 2);
+        std::fs::set_permissions(&trash, std::fs::Permissions::from_mode(0o755)).unwrap();
+        if readable {
+            return; // running as root: permissions don't stop a read here
+        }
+        assert!(swept.is_err(), "{swept:?}");
+        assert!(trash.join("20200101T000000Z-Laptop/Docs/f.txt").exists(), "kept");
     }
 }
 
