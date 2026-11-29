@@ -35,6 +35,8 @@ What no test reaches, from a coverage run, is in [TESTING.md › Coverage](TESTI
   line writes none of the person's files to a server whose check measured download only (exit code 10), retention
   sweep included; the check itself writes only inside `.craftcloud/probe/` ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md)
   § 7.5, § 11).
+- **`trash rm` and `trash empty` on a server's own trash are tested against scripted servers only.** They delete for
+  good, on the person's command; on Nextcloud, ownCloud and OpenCloud themselves they haven't run yet.
 - **ownCloud: a file changed while it is being uploaded waits.** ownCloud checks the upload's checksum and answers
   400 when the bytes changed under the read; the sync then leaves that file until it changes again (it has, so the
   next change uploads it). Nothing is lost or overwritten ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 7.5, as built).
