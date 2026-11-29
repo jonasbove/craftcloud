@@ -106,6 +106,16 @@ impl Owncloud {
         Ok(oc::parse_trash(&resp, &root)?)
     }
 
+    /// The `DELETE` of one item a listing of the trash bin named; `shown` names it in errors.
+    fn delete_trashed(&self, transport: &mut dyn Transport, t: &oc::Trashed, shown: &str) -> Result<(), StorageError> {
+        let resp = transport.call(&oc::trash_delete(&self.trash_root(), &t.name, t.is_folder))?;
+        match resp.status {
+            404 => Err(StorageError::NotFound(format!("{shown} isn't in the trash"))),
+            _ if resp.is_success() => Ok(()),
+            s => Err(StorageError::Failed(format!("deleting {shown} from the trash: the server answered {s}"))),
+        }
+    }
+
     /// Makes `folder` and its missing parents under the files base (`MKCOL`, parent first).
     fn make_folders(&self, transport: &mut dyn Transport, folder: &str) -> Result<(), StorageError> {
         let base = self.files_base();
@@ -198,12 +208,20 @@ impl ServerProfile for Owncloud {
         let Some(t) = trashed.iter().find(|t| t.name == item.id) else {
             return Err(StorageError::NotFound(format!("{} isn't in the trash", item.path)));
         };
-        let resp = transport.call(&oc::trash_delete(&self.trash_root(), &t.name, t.is_folder))?;
-        match resp.status {
-            404 => Err(StorageError::NotFound(format!("{} isn't in the trash", item.path))),
-            _ if resp.is_success() => Ok(()),
-            s => Err(StorageError::Failed(format!("deleting {} from the trash: the server answered {s}", item.path))),
+        self.delete_trashed(transport, t, &item.path)
+    }
+
+    /// `trash empty`: one listing of the trash bin, then a `DELETE` for each item it names (the
+    /// default would list the whole trash again before every item). An item gone meanwhile is
+    /// fine; only ids from that listing are ever sent.
+    fn trash_empty(&self, transport: &mut dyn Transport) -> Result<(), StorageError> {
+        for t in self.trashed(transport)? {
+            match self.delete_trashed(transport, &t, &t.original_location) {
+                Ok(()) | Err(StorageError::NotFound(_)) => {}
+                Err(e) => return Err(e),
+            }
         }
+        Ok(())
     }
 
     fn list_versions(&self, transport: &mut dyn Transport, base: &Base, path: &str) -> Result<Vec<Version>, StorageError> {
@@ -737,7 +755,11 @@ mod tests {
         assert!(matches!(s.purge_server_trash_item(&made_up).unwrap_err(), StorageError::NotFound(_)));
         let own = TrashItem { id: ".craftcloud/trash/20261122T100000Z-Laptop/Docs/keep.txt".into(), ..made_up.clone() };
         assert!(s.purge_server_trash_item(&own).is_err(), "CraftCloud's own trash goes through purge_own");
+        let emptying = server.seen().len();
         s.empty_server_trash().unwrap();
+        let listings =
+            server.seen()[emptying..].iter().filter(|r| r.method == "PROPFIND" && r.path.starts_with("/remote.php/dav/trash-bin/")).count();
+        assert_eq!(listings, 1, "trash empty lists the trash bin once, not once per item");
         {
             let dav = dav.lock().unwrap();
             assert!(dav.trashed().is_empty());

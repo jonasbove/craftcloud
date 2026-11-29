@@ -35,6 +35,9 @@ What no test reaches, from a coverage run, is in [TESTING.md › Coverage](TESTI
   line writes none of the person's files to a server whose check measured download only (exit code 10), retention
   sweep included; the check itself writes only inside `.craftcloud/probe/` ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md)
   § 7.5, § 11).
+- **ownCloud: a file changed while it is being uploaded waits.** ownCloud checks the upload's checksum and answers
+  400 when the bytes changed under the read; the sync then leaves that file until it changes again (it has, so the
+  next change uploads it). Nothing is lost or overwritten ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 7.5, as built).
 - **Start at login doesn't work from the Flatpak.** The entry is written inside the sandbox, which the session
   never reads; use the AppImage, deb, rpm or Arch package for that.
 - **Desktop builds are unsigned.** macOS asks once (right-click › Open, or remove the quarantine attribute) and
