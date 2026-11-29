@@ -129,6 +129,10 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 - 2026-11-29: Roadmap: M8 gains a second step, a trial of building the server image with Nix from the same parts
   as the NixOS services (OxiCloud still taken unmodified from the same pinned upstream release),
   beside the Dockerfile until it passes the same tests.
+- 2026-11-29: Apps: the Craft web builds at their latest releases (step 1 of RELEASING.md for 0.3.0): WordCraft
+  0.19.1, GridCraft 0.20.0, DeckCraft 0.20.0, PdfCraft 0.22.0, CADCraft 0.21.0, FilmCraft 0.21.0, LightCraft 0.22.0,
+  EffectCraft 0.26.0, DesignCraft 0.22.0, SoundCraft 0.21.0 and LoveCraft 0.3.0; the `-apps` image's smoke test
+  passed with every app switched on. The README's app table follows.
 - 2026-11-26: Docs: testing, releasing and the Linux desktops: TESTING.md says a `KEEP=1` smoke test skips its
   cookie checks and that Windows arm64 runs no tests yet (#11); RELEASING.md says how to re-run only a failed
   `windows-test`; LINUX-DESKTOPS.md names the fixes by pull request (#86, #90), marks what wasn't tested without
