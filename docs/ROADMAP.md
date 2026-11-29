@@ -89,9 +89,10 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
      images itself (`dockerTools.buildLayeredImage`, `nix build .#image`) from the same derivations, so NixOS and
      Docker run the same Caddy configuration, `craftcloud-admin`, web frontend and Craft apps. Not a NixOS system in
      the container (systemd in Docker): a small image with the programs and an entrypoint, as today. OxiCloud is still
-     never compiled: Nix takes its binary from the pinned upstream image by digest (`dockerTools.pullImage`), the
-     same digest the Dockerfile starts from, which keeps "the upstream server runs unmodified" checkable by
-     comparing one digest (an upstream release binary is the fallback, checked by its own published checksum).
+     never compiled: Nix takes its binary from the same upstream release the Dockerfile uses, as an image pulled by
+     digest (`dockerTools.pullImage`). The Dockerfile pins that image by its version tag today; pinning both to the
+     same digest is part of this step, so "the upstream server runs unmodified" is checked by comparing one digest
+     (an upstream release binary is the fallback, checked by its own published checksum).
      amd64 and arm64 need Nix builders for both in CI. It runs beside the Dockerfile first; the Dockerfile goes only
      when the Nix image passes the same smoke and live tests, with the same tags, `settings.env` and size or better.
      Moving `image.yml` to it is a CI change of its own.
@@ -126,7 +127,7 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 ## Progress log
 
 - 2026-11-29: Roadmap: M8 gains a second step, a trial of building the server image with Nix from the same parts
-  as the NixOS services (OxiCloud still taken unmodified from the pinned upstream image, by the same digest),
+  as the NixOS services (OxiCloud still taken unmodified from the same pinned upstream release),
   beside the Dockerfile until it passes the same tests.
 - 2026-11-26: Docs: testing, releasing and the Linux desktops: TESTING.md says a `KEEP=1` smoke test skips its
   cookie checks and that Windows arm64 runs no tests yet (#11); RELEASING.md says how to re-run only a failed
