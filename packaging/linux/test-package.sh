@@ -75,7 +75,7 @@ if [[ "$INSIDE" = 0 ]]; then
   run_opts=()
   [[ "$FILE" != *.flatpak ]] || run_opts+=(--privileged)
   echo "==> $(basename "$FILE") in $IMAGE"
-  exec docker run --rm --network host --tmpfs /tmp:exec "${run_opts[@]}" \
+  exec docker run --rm --network host --tmpfs /tmp:exec ${run_opts[@]+"${run_opts[@]}"} \
     -e CRAFTCLOUD_TEST_USER -e CRAFTCLOUD_TEST_PASSWORD -e GITHUB_ACTIONS \
     "${mounts[@]}" "$IMAGE" bash /test-package.sh "${args[@]}" "/pkg/new/$(basename "$FILE")"
 fi
@@ -189,6 +189,9 @@ case "$FMT" in
     apt-get install -y -qq --no-install-recommends flatpak dbus desktop-file-utils curl ca-certificates >/dev/null
     mkdir -p /run/dbus
     dbus-daemon --system --fork
+    # Wait for its socket, so a slow start fails here in plain words, not as flatpak's "Could not connect".
+    for _ in $(seq 1 50); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.1; done
+    [ -S /run/dbus/system_bus_socket ] || { echo "FAIL: the system bus did not start" >&2; exit 1; }
     export XDG_RUNTIME_DIR=/run/user/0
     mkdir -p "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
