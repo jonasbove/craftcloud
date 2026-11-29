@@ -137,6 +137,9 @@ has the map.
   - **A delete never removes a file for good:** it goes to the server's own trash (OxiCloud: over REST; Nextcloud
     and ownCloud: their WebDAV `DELETE`, which the check on connect confirms lands in the trash), or to
     `.craftcloud/trash/` where the server has none. A folder goes as one item, so a restore brings it back whole.
+    This binds the sync, the check on connect and every retention sweep. Deleting from a trash for good is only
+    ever the person's own command (`craftcloud trash rm`, `trash empty`, which asks first), never anything the
+    client decides ([WEBDAV-STORAGE.md](docs/WEBDAV-STORAGE.md), Q14).
   - **Never trash a cloud folder** unless a fresh listing of it says it is empty (or everything in it is unchanged).
     A folder whose listing failed is unknown.
   - **Writes are guarded:** create with `If-None-Match: *`, overwrite with `If-Match: <etag>`; a 412 is a change made
