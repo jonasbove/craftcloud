@@ -173,8 +173,8 @@ has the map.
   with an app password you make on the server ([docs/WEBDAV-STORAGE.md](docs/WEBDAV-STORAGE.md) § 10). **The limit:**
   a plain WebDAV server (a NAS, `rclone serve webdav`, Apache `mod_dav`) may offer only its account password. The
   client asks there for "an app or WebDAV password" and can't tell which it was given; if it is the account
-  password, the client keeps it in the OS keychain like an app password, and the sign-in screen is to say so (not yet:
-  the command line's prompt still reads "not your account password"; roadmap Upcoming). Tokens and
+  password, the client keeps it in the OS keychain like an app password, and the sign-in says so (the desktop's
+  WebDAV form and the command line's prompt). Tokens and
   passwords live in the OS keychain. Treat any of them like the account's password.
 - **Never break wasm.** `crates/core` and `crates/ui-egui` build for `wasm32-unknown-unknown`, and `cargo xtask ci`
   checks it. Desktop-only code goes in `crates/native` or `apps/craftcloud`.

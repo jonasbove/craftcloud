@@ -20,7 +20,8 @@ const SERVICE: &str = "CraftCloud";
 pub enum Credential {
     /// OxiCloud's access and refresh tokens (the device flow).
     Bearer(Tokens),
-    /// An app or WebDAV password the person made on the server, never the account password.
+    /// An app or WebDAV password the person made on the server; on a plain WebDAV server with no
+    /// app passwords that may be the account's own password, kept here like an app password.
     AppPassword { user: String, secret: String },
 }
 

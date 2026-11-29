@@ -548,7 +548,7 @@ fn the_picker_lists_the_kinds_and_leads_to_their_forms() {
     for field in ["WEBDAV ADDRESS", "USER NAME", "APP OR WEBDAV PASSWORD"] {
         h.get_by_label(field);
     }
-    h.get_by_label("An app or WebDAV password, not your account password.");
+    h.get_by_label("An app password if the server makes them, else its WebDAV password. Where that is your account password, CraftCloud keeps it in this computer's keychain like an app password.");
     h.get_by_label("A password is never sent over plain http, except to this computer.");
     // The form's link and BACK both return to the picker, with the kind still chosen.
     h.get_by_label("Back").click();

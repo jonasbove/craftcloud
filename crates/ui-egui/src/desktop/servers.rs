@@ -461,7 +461,9 @@ impl<H: DesktopHost> DesktopApp<H> {
         let name = connect::secret_name(kind);
         let hint = match connect::secret_where(kind) {
             Some(place) => format!("Make one {place} and paste it here: an {name}, not your account password."),
-            None => format!("An {name}, not your account password."),
+            // A plain WebDAV server may offer only the account password: say so (AGENTS.md, the
+            // password rule names its limit) rather than promise it is never that.
+            None => "An app password if the server makes them, else its WebDAV password. Where that is your account password, CraftCloud keeps it in this computer's keychain like an app password.".to_owned(),
         };
         let mut secret_label = name.to_owned();
         secret_label[..1].make_ascii_uppercase();

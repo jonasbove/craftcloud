@@ -111,9 +111,7 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
    - **Known servers add what they have.** Nextcloud and ownCloud: their own trash, versions and file ids, and
      Nextcloud's sign-in in the browser (Login Flow v2). Elsewhere the person signs in with an app password made on
      the server; a plain WebDAV server that has only the account's password gets that, kept in the keychain, and
-     the sign-in is to say so. Still to change: the command line's prompt (`apps/craftcloud/src/cli/account.rs`,
-     "not your account password"), the `secrets.rs` comment and CLI.md's "(never your account password)"; the
-     desktop's wording comes with the Connect sheet (M9 pull request 10).
+     the sign-in says so: the desktop's WebDAV form, the command line's prompt and CLI.md (M9 pull request 10).
    - Desktop and command line only; the web frontend stays with OxiCloud. It changes how the sync decides, so it
      comes with an "upgrade all devices together" entry in [RELEASE-NOTES.md](RELEASE-NOTES.md).
    - The design, with the decisions taken: [WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) (the storage trait, the check,

@@ -147,7 +147,9 @@ fn login_webdav(ctx: &mut Ctx, server: Option<&str>, user: Option<&str>) -> Resu
         .trim();
     let secret = match std::env::var(APP_PASSWORD_VAR) {
         Ok(s) if !s.is_empty() => s,
-        _ => super::read_secret(&format!("App or WebDAV password for {user} (an app or WebDAV password, not your account password)"))?,
+        _ => super::read_secret(&format!(
+            "App or WebDAV password for {user} (an app password if the server makes them, else its WebDAV password; kept in the system keychain)"
+        ))?,
     };
     let mut session = AppPasswordSession::new(base.clone(), user, &secret).map_err(CliError::usage)?;
     // One listing shows the address and the password work before anything is saved.
