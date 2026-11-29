@@ -186,10 +186,10 @@ fn read_request(conn: &TcpStream) -> Option<Seen> {
     Some(Seen { method, path, headers, body: String::from_utf8_lossy(&body).into_owned() })
 }
 
-/// A chunked body, up to and including its last (empty) chunk and the trailer's end.
 /// The largest chunk a test request may send (16 MiB).
 const MAX_CHUNK: usize = 16 << 20;
 
+/// A chunked body, up to and including its last (empty) chunk and the trailer's end.
 fn read_chunked(reader: &mut impl BufRead) -> Option<Vec<u8>> {
     let mut body = Vec::new();
     loop {
