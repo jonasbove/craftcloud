@@ -40,8 +40,11 @@ What no test reaches, from a coverage run, is in [TESTING.md › Coverage](TESTI
 - **ownCloud: a file changed while it is being uploaded waits.** ownCloud checks the upload's checksum and answers
   400 when the bytes changed under the read; the sync then leaves that file until it changes again (it has, so the
   next change uploads it). Nothing is lost or overwritten ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 7.5, as built).
-- **Start at login doesn't work from the Flatpak.** The entry is written inside the sandbox, which the session
-  never reads; use the AppImage, deb, rpm or Arch package for that.
+- **Start at login from the Flatpak goes through the desktop's Background portal, untried on a real desktop.**
+  The client asks `org.freedesktop.portal.Background` (GNOME and KDE have it), which may ask you first; unit tests
+  cover the choice and the answers, and the call was made against a desktop whose portal lacks Background (the
+  message telling you to add `flatpak run io.github.jonasbove.craftcloud --hidden` to its startup programs).
+  Where the portal has no Background (Hyprland, Sway and other window managers' portals), do that by hand.
 - **Desktop builds are unsigned.** macOS asks once (right-click › Open, or remove the quarantine attribute) and
   Windows SmartScreen asks once (More info › Run anyway). Signing is not planned for v1.
 - **macOS deep links don't open the file.** macOS hands a `craftcloud://` link to the app as an Apple Event
