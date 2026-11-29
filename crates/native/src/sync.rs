@@ -1886,7 +1886,8 @@ fn describe(action: &Action) -> String {
         Action::Download(p) => format!("download {p}"),
         Action::Conflict(p) | Action::LocalConflict(p) => format!("compare {p}"),
         Action::DeleteRemote { path, .. } => format!("delete {path} in the cloud"),
-        Action::DeleteLocal(p) => format!("remove {p}"),
+        // Never a delete for good: two-way puts it in the local folder's own trash, as TrashLocal does.
+        Action::DeleteLocal(p) => format!("move {p} to the trash here"),
         Action::TrashLocal(p) => format!("move {p} to the trash here"),
         Action::DeleteRemoteFolder { path, .. } => format!("delete folder {path} in the cloud"),
         Action::MoveRemote { from, to, .. } => format!("move {from} to {to} in the cloud"),
@@ -2253,6 +2254,11 @@ fn sweep_local_trash(root: &Path, now: i64) -> Result<usize, String> {
             continue;
         }
         let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
+        // Only an entry in the layout `local_trash_place` makes, `<time>-<device>`: a folder put
+        // there by hand with a date-like name but no device stays.
+        if !is_trash_entry_name(&name) {
+            continue;
+        }
         let at = crate::storage::webdav::entry_time(&name).parse::<jiff::Timestamp>().ok().map(|t| t.as_second());
         dated.push((name, at));
     }
@@ -2264,6 +2270,11 @@ fn sweep_local_trash(root: &Path, now: i64) -> Result<usize, String> {
         }
     }
     Ok(removed)
+}
+
+/// `20261117T143205Z-Laptop` (or `…-Laptop-2`): a time, a dash, and a device name after it.
+fn is_trash_entry_name(name: &str) -> bool {
+    !crate::storage::webdav::entry_time(name).is_empty() && name.get(15..17) == Some("Z-") && name.len() > 17
 }
 
 /// Whether a download may replace the local file at `dest`: it isn't there, or it is still the
@@ -3145,6 +3156,8 @@ mod tests {
             ("20261120T080000Z-Laptop", false), // six days
             ("20261201T000000Z-Laptop", false), // from the future
             ("20200101T000000Z-Laptop-2", true),
+            ("20200101T000000Z", false),  // a date-like name made by hand: no device, so not an entry
+            ("20200101T000000Z-", false), // nor with an empty one
             ("kept by hand", false),
         ];
         for (name, _) in entries {
@@ -3160,6 +3173,18 @@ mod tests {
         }
         assert!(trash.join("20200101T000000Z-file").exists(), "only entry folders");
         assert!(root.join("Docs/20200101T000000Z-Laptop").exists(), "nothing outside the trash");
+    }
+
+    /// An entry made now (as a cycle's `local_trash_place` names it, by this computer's clock) is
+    /// never swept by a sweep on that same clock, however far that clock is set ahead.
+    #[test]
+    fn an_entry_made_now_is_never_swept() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let dest = super::local_trash_place(root, std::path::Path::new("Docs/f.txt"), "Laptop").unwrap();
+        std::fs::write(&dest, "f").unwrap();
+        assert_eq!(super::sweep_local_trash(root, jiff::Timestamp::now().as_second()), Ok(0));
+        assert!(dest.exists());
     }
 
     /// A trash folder that can't be read removes nothing: the sweep says so, and every entry
