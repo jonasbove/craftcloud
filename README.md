@@ -414,22 +414,22 @@ moves the pins to each app's latest release).
 
 | App | What it's for | Opens by default | Web build pinned | Code |
 |:----|:--------------|:-----------------|:----------|:-----|
-| **WordCraft** | Writing and document design | `.docx`, `.docm`, `.dotx`, `.dotm` … | 0.18.1 | [Code](https://github.com/storytold/wordcraft) |
-| **GridCraft** | Spreadsheets and data | `.xlsx`, `.xlsm`, `.xls`, `.xlsb` … | 0.19.1 | [Code](https://github.com/storytold/gridcraft) |
-| **DeckCraft** | Presentations and slide shows | `.deckcraft`, `.pptx`, `.potx`, `.ppsx` | 0.18.1 | [Code](https://github.com/storytold/deckcraft) |
-| **PdfCraft** | Reading, organizing and protecting PDFs | `.pdf` | 0.21.1 | [Code](https://github.com/storytold/pdfcraft) |
+| **WordCraft** | Writing and document design | `.docx`, `.docm`, `.dotx`, `.dotm` … | 0.19.1 | [Code](https://github.com/storytold/wordcraft) |
+| **GridCraft** | Spreadsheets and data | `.xlsx`, `.xlsm`, `.xls`, `.xlsb` … | 0.20.0 | [Code](https://github.com/storytold/gridcraft) |
+| **DeckCraft** | Presentations and slide shows | `.deckcraft`, `.pptx`, `.potx`, `.ppsx` | 0.20.0 | [Code](https://github.com/storytold/deckcraft) |
+| **PdfCraft** | Reading, organizing and protecting PDFs | `.pdf` | 0.22.0 | [Code](https://github.com/storytold/pdfcraft) |
 | **FigCraft** | Interface design and prototyping | `.figcraft`, `.fig`, `.jam`, `.penpot` … | 0.18.1 | [Code](https://github.com/storytold/figcraft) |
-| **CADCraft** | Computer-aided design and drafting | `.dxf`, `.dwg` | 0.20.1 | [Code](https://github.com/storytold/cadcraft) |
-| **FilmCraft** | Video editing, color and sound | `.fcproj`, `.mp4`, `.mov`, `.m4v` … | 0.20.1 | [Code](https://github.com/storytold/filmcraft) |
-| **LightCraft** | Photo library and raw development | `.dng`, `.cr2`, `.cr3`, `.nef` … | 0.21.1 | [Code](https://github.com/storytold/lightcraft) |
+| **CADCraft** | Computer-aided design and drafting | `.dxf`, `.dwg` | 0.21.0 | [Code](https://github.com/storytold/cadcraft) |
+| **FilmCraft** | Video editing, color and sound | `.fcproj`, `.mp4`, `.mov`, `.m4v` … | 0.21.0 | [Code](https://github.com/storytold/filmcraft) |
+| **LightCraft** | Photo library and raw development | `.dng`, `.cr2`, `.cr3`, `.nef` … | 0.22.0 | [Code](https://github.com/storytold/lightcraft) |
 | **VectorCraft** | Vector illustration | `.vectorcraft`, `.drawcraft`, `.svg`, `.svgz` … | 0.24.1 | [Code](https://github.com/storytold/vectorcraft) |
-| **EffectCraft** | Motion graphics and visual effects | `.ecproj`, `.aep`, `.aepx` | 0.24.1 | [Code](https://github.com/storytold/effectcraft) |
+| **EffectCraft** | Motion graphics and visual effects | `.ecproj`, `.aep`, `.aepx` | 0.26.0 | [Code](https://github.com/storytold/effectcraft) |
 | **PhotoCraft** | Image editing | `.pcraft`, `.psd`, `.psb`, `.ora` … | 0.23.1 | [Code](https://github.com/storytold/photocraft) |
-| **DesignCraft** | Page layout and publishing | `.designcraft`, `.idml`, `.indd`, `.indt` | 0.20.1 | [Code](https://github.com/storytold/designcraft) |
-| **SoundCraft** | Recording, editing and mixing audio | `.scraft`, `.scraftz`, `.wav`, `.flac` … | 0.20.1 | [Code](https://github.com/storytold/soundcraft) |
+| **DesignCraft** | Page layout and publishing | `.designcraft`, `.idml`, `.indd`, `.indt` | 0.22.0 | [Code](https://github.com/storytold/designcraft) |
+| **SoundCraft** | Recording, editing and mixing audio | `.scraft`, `.scraftz`, `.wav`, `.flac` … | 0.21.0 | [Code](https://github.com/storytold/soundcraft) |
 | **TextureCraft** | 3D texture painting | `.tcraft`, `.glb`, `.gltf`, `.fbx` … | 0.6.1 | [Code](https://github.com/storytold/texturecraft) |
 | **MaterialCraft** | Procedural material design | `.mcraft`, `.sbs` | 0.4.1 | [Code](https://github.com/storytold/materialcraft) |
-| **LoveCraft** | Novel writing: outline, write, storyboard and publish | `.prosecraft` | 0.2.0 | [Code](https://github.com/jonasbove/LoveCraft) |
+| **LoveCraft** | Novel writing: outline, write, storyboard and publish | `.prosecraft` | 0.3.0 | [Code](https://github.com/jonasbove/LoveCraft) |
 
 `.md` and `.txt` open in WordCraft. In the browser, VectorCraft, EffectCraft, PhotoCraft, DesignCraft, SoundCraft,
 TextureCraft and MaterialCraft will go through CraftCloud's shim and are marked experimental
