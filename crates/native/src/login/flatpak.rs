@@ -164,7 +164,9 @@ mod portal {
             .map(|b| b.method_timeout(Duration::from_secs(30)))
             .and_then(connection::Builder::build)
             .map_err(|e| format!("Couldn't reach the desktop (no session bus: {e})."))?;
-        // Listen before asking, so the answer can't come first.
+        // Listen before asking, so the answer can't come first. The rule names the portal's well-known name;
+        // signals carry its unique name, which the bus daemon matches to the well-known one's owner, so this
+        // hears only the portal. The answer is then taken only for the request path the call returns.
         let rule = zbus::MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .sender(DEST)
