@@ -114,11 +114,10 @@ how and why. Nothing here weakens a rule for new work; it says what exists today
   licence check (`deny.toml`, `cargo deny`) follows that allowlist, and is stricter: `MPL-2.0`, `Unlicense` and
   `CC0-1.0` pass only for the crates `deny.toml` names (its `exceptions`), so a new crate under one of them needs its
   own entry there.
-- **CI** (rule 17): `house-rules.yml` and `nix.yml` call craft-common-actions' shared check and Nix workflow (`nix.yml`
-  pinned to a commit). `ci.yml` and `packaging-lint.yml` are still written out by hand (the shared gate and packaging
-  checks), a choice made while
-  the repository was private: the shared workflows use StepSecurity's actions, which need a paid subscription in a
-  private repository. It is public since 2026-11-14, so they are to move to the shared workflows, each in a pull
+- **CI** (rule 17): `house-rules.yml`, `nix.yml` and `packaging-lint.yml` call craft-common-actions' shared check,
+  Nix workflow and packaging lint (the last two pinned to a commit). `ci.yml` still writes the shared gate out by
+  hand, a choice made while the repository was private: the shared workflows use StepSecurity's actions, which need
+  a paid subscription in a private repository. It is public since 2026-11-14, so the gate is to move too, in a pull
   request of its own. `release.yml` and `image.yml` stay CraftCloud's own ([UPSTREAM.md D1](docs/UPSTREAM.md)). CI
   runs on Linux; see [CI workflows](#ci-workflows). "Don't add or change CI in a feature or fix change" stands: a
   pull request that changes only CI, for its own review, is the exception rule 17 allows.
@@ -317,8 +316,12 @@ README's Status section in step.
   craft-common-actions' `nix.yml` (`nix flake check --no-build --all-systems`: the packages, the dev shell and the
   NixOS module evaluate on every system, nothing is built), pinned to a commit rather than `@main`: CraftCloud is
   not a storytold repository, so a breaking change there would come without a pull request here.
-- `.github/workflows/packaging-lint.yml` (**Packaging lint**): actionlint, shellcheck on `packaging/`, and the
-  desktop entry, AppStream file, Info.plist and MSI sources; shellcheck and the tests for `.github/scripts/`.
+- `.github/workflows/packaging-lint.yml` (**Packaging lint**): calls craft-common-actions' `packaging-lint.yml`,
+  pinned to a commit rather than `@main` (its lint action still comes from `main`): actionlint, shellcheck on
+  `packaging/` at every severity (`.shellcheckrc` lets it follow `env.sh`), the PowerShell scripts' syntax, the
+  desktop entry, AppStream file, plists and MSI sources. CraftCloud's own checks follow it
+  (`.github/scripts/packaging-lint-extra.sh`): shellcheck on `packaging/linux/AppRun` (no `.sh` name) and on
+  `.github/scripts/` with its tests, and the label and gitmoji lists.
 - `.github/workflows/claude-pr.yml` (**Claude pull request check**): on every pull request that isn't a draft or a
   bot's (`pull_request_target`), Claude adds a gitmoji to a title without an emoji, adds type, platform and area
   labels, and writes one automated review comment, updated on every push (does it do what it says, risky or
