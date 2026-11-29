@@ -1049,6 +1049,10 @@ fn escape_still_reaches_craftclouds_own_widgets() {
 
 /// The hand-back gives egui only Escape's key-down; the key-up comes through on its own, so after a press and a
 /// release nothing stays held.
+///
+/// This relies on two things outside CraftCloud: craft-ui's runtime takes only Escape's press and lets its release
+/// reach egui, and egui clears `key_down` on that release event. If a craft-libs or egui bump makes this fail, check
+/// `framework::return_window_escape` first: it may then have to hand back the release as well.
 #[test]
 fn escape_is_not_left_held_after_the_hand_back() {
     let app = DesktopApp::new(&egui::Context::default(), FakeDesktop::default(), ClientSettings::default(), None);
