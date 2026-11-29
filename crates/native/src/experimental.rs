@@ -14,12 +14,6 @@ pub const VARIABLE: &str = "CRAFTCLOUD_EXPERIMENTAL_WEBDAV";
 /// The server is never treated as OxiCloud instead, and nothing syncs.
 pub const REFUSED: &str = "This build syncs only with a CraftCloud server; set CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 to try other servers";
 
-/// What a kind of server that has no driver yet says, with the opt-in on (OpenCloud gets its
-/// profile in a later pull request; such a server is never taken for a plain WebDAV server, whose
-/// client trash and versions don't belong in its drive).
-pub const NOT_YET: &str =
-    "This build can't sync with this kind of server yet (it knows CraftCloud's own server, Nextcloud, ownCloud and other WebDAV servers)";
-
 /// Whether the person running this process switched the other server kinds on.
 pub fn experimental_webdav() -> bool {
     enabled_by(std::env::var_os(VARIABLE).as_deref())
@@ -31,14 +25,13 @@ pub fn enabled_by(value: Option<&std::ffi::OsStr>) -> bool {
 }
 
 /// Whether these settings may be synced with, by this build: CraftCloud's own server always;
-/// another kind of server only with the opt-in, and only one that has a driver. `Err` carries
-/// the message to show ([`REFUSED`], [`NOT_YET`]).
+/// another kind of server only with the opt-in (every kind has a driver). `Err` carries the
+/// message to show ([`REFUSED`]).
 pub fn allowed(settings: &ClientSettings, experimental: bool) -> Result<(), &'static str> {
     match settings.storage {
         Storage::Oxicloud => Ok(()),
         _ if !experimental => Err(REFUSED),
-        Storage::Webdav | Storage::Nextcloud | Storage::Owncloud => Ok(()),
-        Storage::Opencloud => Err(NOT_YET),
+        Storage::Webdav | Storage::Nextcloud | Storage::Owncloud | Storage::Opencloud => Ok(()),
     }
 }
 
@@ -53,7 +46,7 @@ mod tests {
 
     use craftcloud_core::sync::{ClientSettings, Storage};
 
-    use super::{NOT_YET, REFUSED, allowed, enabled_by};
+    use super::{REFUSED, allowed, enabled_by};
 
     /// Only the exact value `1` switches the new kinds on: not `true`, `yes`, `on`, ` 1` or `01`.
     #[test]
@@ -66,7 +59,7 @@ mod tests {
     }
 
     /// Without the opt-in a settings file naming another kind is refused with the one message,
-    /// never read as OxiCloud; with it, only a kind with a driver goes through.
+    /// never read as OxiCloud; with it, every kind (each has a driver) goes through.
     #[test]
     fn another_kind_of_server_is_refused_without_the_opt_in() {
         let with = |storage| ClientSettings { storage, server: "https://cloud.example.org".into(), ..ClientSettings::default() };
@@ -79,8 +72,7 @@ mod tests {
         assert_eq!(allowed(&with(Storage::Webdav), true), Ok(()));
         assert_eq!(allowed(&with(Storage::Nextcloud), true), Ok(()));
         assert_eq!(allowed(&with(Storage::Owncloud), true), Ok(()));
-        assert_eq!(allowed(&with(Storage::Opencloud), true), Err(NOT_YET));
-        assert!(NOT_YET.contains("ownCloud"), "the message names the kinds this build knows");
+        assert_eq!(allowed(&with(Storage::Opencloud), true), Ok(()));
         assert_eq!(REFUSED, "This build syncs only with a CraftCloud server; set CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 to try other servers");
     }
 }

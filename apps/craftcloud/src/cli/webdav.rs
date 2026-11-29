@@ -373,7 +373,7 @@ fn entry_folder(id: &str) -> Option<OwnPath> {
 
 /// `trash ls|restore|rm|empty` on another WebDAV server, through the storage trait
 /// (docs/WEBDAV-STORAGE.md § 11): the server's own trash where the check on connect confirmed it
-/// (Nextcloud), else CraftCloud's own in `.craftcloud/trash/` on the server. `ls` reads; the rest
+/// (Nextcloud, ownCloud, OpenCloud), else CraftCloud's own in `.craftcloud/trash/` on the server. `ls` reads; the rest
 /// write, so they need two-way sync (`webdav_for_writes`). `rm` and `empty` delete for good, on the
 /// person's own command: CraftCloud's trash through `purge_own`, a server's own through its
 /// profile (§ 16; never by the engine, the check on connect or retention).
@@ -453,7 +453,7 @@ pub fn trash(ctx: &Ctx, cmd: TrashCmd) -> Result<()> {
 }
 
 /// `versions <path> [restore <n>]` on another WebDAV server: the server's own versions where the
-/// check on connect confirmed them (Nextcloud, by file id), else the kept versions in
+/// check on connect confirmed them (Nextcloud, OpenCloud, by file id), else the kept versions in
 /// `.craftcloud/versions/<path>/`, read and restored through the same code OxiCloud uses. Listing
 /// reads; a restore writes, so it needs two-way sync.
 pub fn versions(ctx: &Ctx, path: &str, restore: bool, n: Option<usize>) -> Result<()> {
