@@ -1116,7 +1116,9 @@ As built (pull request 9, § 14's row 9; `.github/workflows/ci.yml`):
 
   The job doesn't try a failed test again, and nothing in it can make these pass: they are for the suite (let
   both computers settle before a check) and the engine or Nextcloud's profile (what a 500 from a locked folder
-  means), in pull requests of their own.
+  means), in pull requests of their own. The engine side of the locked-folder case is fixed (#108: such a move waits
+  and is tried again, never rebuilt as a copy); the entry is marked `allowed_to_fail` (`continue-on-error` on that
+  matrix entry only), so its result shows on every run without failing it.
 - **Logs kept on a failure:** the container's output (for Nextcloud and ownCloud that is the web server's access
   log, every request with its status) and, for those two, the server's own log file (`nextcloud.log`,
   `owncloud.log`), 7 days.
