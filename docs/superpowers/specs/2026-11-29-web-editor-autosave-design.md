@@ -19,7 +19,8 @@ later question ([FILES-ON-DEMAND.md](../../FILES-ON-DEMAND.md)).
 - **Open a cloud file in its app.** In the web file browser, opening a file whose type a switched-on Craft web app
   handles opens it in that app, in the browser, from the server's bytes. The app shown is the one in the "Opens in"
   column (`apps.toml` `default`).
-- **Autosave.** While the app reports unsaved changes, the document is saved back to the server every few seconds,
+- **Autosave, a write per registered edit.** Every edit the app registers is written back to the server: when the
+  app reports unsaved changes (`dirty: true`), the page saves at once, with no timer,
   with the same guarded write as an upload: `PUT` with `If-Match` on the version it was last saved at, the old
   bytes kept in `.craftcloud/versions/<path>/<stamp>` (5 kept) by the snapshot rule below. A `412` (changed elsewhere) never overwrites: the save
   becomes a conflict copy beside the file, and the page says so.
@@ -68,7 +69,7 @@ later question ([FILES-ON-DEMAND.md](../../FILES-ON-DEMAND.md)).
 
 **A. Trigger the app's own Save through its page API (chosen).** Most bridged apps also install craft-libs
 `craft-web-api` on their window (`window.<app>.execute(command, params)`, same origin). The editor page calls
-`execute("file.save", {})` on the framed app while its last `dirty` was true, a few seconds after the last change;
+`execute("file.save", {})` on the framed app as soon as it reports `dirty: true`;
 the app saves as if the person pressed Save, which in hosted mode posts `<app>:save` with the bytes; the page writes
 them to the server. Works with today's apps and needs nothing upstream. Risk: each app's command name and its
 behaviour for an untitled document (a name prompt?) must be checked per app; it relies on `window.<app>` being
@@ -84,6 +85,8 @@ would be saved until the person pressed Save. That defeats the goal.
 ## Decided
 
 - Approach A, browser only, after 0.3.0.
+- **A write per registered edit** (owner, 2026-11-29): no autosave timer; each `dirty: true` from the app triggers a
+  save.
 - **The snapshot rule:** an autosave keeps the old bytes as a version on the first save of an editing session (the
   file as it was when opened), then at most once every 10 minutes while editing goes on. Other autosaves overwrite
   with the guard but keep no version, so the 5 kept versions span the session instead of its last minute.
@@ -116,8 +119,9 @@ would be saved until the person pressed Save. That defeats the goal.
 - **Spike first** (throwaway): host WordCraft in a page from the `-apps` image, call `execute("file.save")` from the
   parent, and record: the `save` message for an opened file and for a new document (its name, `saveAs`), whether a
   dialog appears, and the `dirty` sequence. Repeat for one more app (GridCraft) before building.
-- Autosave timing (proposal: 3 s after the last `dirty: true`, at most one save in flight, a save at least every
-  30 s while edits continue) and what the page shows (saving / saved / conflict / failed).
+- How edits made while a save is in flight are written: at most one save in flight, and one more right after it
+  when the app is still dirty, so no registered edit is left unwritten and saves never pile up. What the page shows
+  (saving / saved / conflict / failed).
 - How an app's default name maps to "Untitled.<ext>" when the app names it differently (WordCraft's is
   `Document.docx`): keep the app's name, or rename to "Untitled" at the first save. Proposal: keep the app's own
   name stem, numbered on a clash, so the design doesn't fight each app.
