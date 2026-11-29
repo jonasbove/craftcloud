@@ -89,6 +89,13 @@ impl Opencloud {
         format!("{}/remote.php/dav/spaces/", self.origin)
     }
 
+    /// The server's versions of the file with this id, newest first.
+    fn versions_of(&self, transport: &mut dyn Transport, id: &str) -> Result<Vec<Version>, StorageError> {
+        let root = Base::parse(&self.meta_root())?;
+        let resp = transport.call(&oc::versions_list(root.url(), id))?;
+        Ok(oc::parse_versions(&resp, &root)?)
+    }
+
     /// A file's id (a depth-0 `PROPFIND`); not found when it isn't there.
     fn file_id(&self, transport: &mut dyn Transport, base: &Base, path: &str) -> Result<String, StorageError> {
         let req = HttpRequest::new(Method::Propfind, craftcloud_core::api::dav::url_under(base.url(), path, false))
@@ -194,19 +201,20 @@ impl ServerProfile for Opencloud {
             Err(StorageError::NotFound(_)) => return Ok(Vec::new()),
             other => other?,
         };
-        let root = Base::parse(&self.meta_root())?;
-        let resp = transport.call(&oc::versions_list(root.url(), &id))?;
-        Ok(oc::parse_versions(&resp, &root)?)
+        self.versions_of(transport, &id)
     }
 
     /// Where version `stamp`'s bytes are read; the driver writes them back with its guarded
-    /// `replace`. OpenCloud's own restore (a `COPY` over the file) is never sent.
+    /// `replace`. OpenCloud's own restore (a `COPY` over the file) is never sent. The file's id is
+    /// looked up once, and only a stamp that id's fresh listing names is read.
     fn version_download(&self, transport: &mut dyn Transport, base: &Base, path: &str, stamp: &str) -> Result<HttpRequest, StorageError> {
-        let versions = self.list_versions(transport, base, path)?;
-        if !versions.iter().any(|v| v.stamp == stamp) {
+        let id = match self.file_id(transport, base, path) {
+            Err(StorageError::NotFound(_)) => return Err(StorageError::NotFound(format!("{path} has no version {stamp}"))),
+            other => other?,
+        };
+        if !self.versions_of(transport, &id)?.iter().any(|v| v.stamp == stamp) {
             return Err(StorageError::NotFound(format!("{path} has no version {stamp}")));
         }
-        let id = self.file_id(transport, base, path)?;
         Ok(oc::versions_download(&self.meta_root(), &id, stamp))
     }
 }
