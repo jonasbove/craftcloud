@@ -123,12 +123,22 @@ pub fn button(ui: &mut egui::Ui, text: &str, kind: Kind, icon: Option<Icon>, ena
 }
 
 /// craft-ui's icon for one of CraftCloud's, by its name in craft-ui's icon set; `None` where the set has none that
-/// means the same (it has no right arrow: Continue shows no icon).
+/// means the same (it has no right arrow: Continue shows no icon), or where no craft-ui button shows that icon yet.
+/// Every icon is listed, with no catch-all, so a new one is a compile error here until it is mapped or left out.
 fn icon_name(icon: Icon) -> Option<&'static str> {
     match icon {
         Icon::Refresh => Some("refresh"),
         Icon::External => Some("open"),
-        _ => None,
+        Icon::Arrow
+        | Icon::Check
+        | Icon::Plus
+        | Icon::Pause
+        | Icon::Play
+        | Icon::Folder
+        | Icon::SignOut
+        | Icon::Download
+        | Icon::Cross
+        | Icon::Grid => None,
     }
 }
 

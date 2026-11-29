@@ -148,7 +148,9 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
   icons (refresh, open; it has no right arrow, so Continue shows none). CraftCloud adapts to craft-libs' design
   rather than restyling it; the FigCraft design follows later. The web frontend links none of craft-ui: its wasm
   dependency graph and size are unchanged. `deny.toml` allows any storytold repository as a git source; NOTICE
-  credits craft-ui's embedded icon sets and faces.
+  credits craft-ui's embedded icon sets and faces. The desktop binary grows by 5.6 MB stripped (+16%; +2.4 MB gzipped), almost all
+  of it craft-ui's runtime with its icon sets and faces: accepted as the first step of moving the desktop client
+  onto craft-ui, where later screens reuse it rather than adding to it.
 - 2026-11-26: UI: seven colour themes besides CraftCloud's own look, on the desktop and the web: Catppuccin,
   Dracula, Gruvbox, Nord, One Dark, Solarized Light and Tokyo Night. They are craft-libs `craft-design-theme`
   files, parsed and derived by craft-libs' `craft-theme` (not craft-ui) and mapped onto CraftCloud's colour
