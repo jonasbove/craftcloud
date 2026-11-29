@@ -180,6 +180,15 @@ impl ServerProfile for Owncloud {
     /// first (the server answers 409 without them). A fresh listing of the trash bin says whether
     /// the item is a folder and that it is still there.
     fn restore(&self, transport: &mut dyn Transport, item: &TrashItem) -> Result<(), StorageError> {
+        // The path comes from the server's `oc:trashbin-original-location` (or `--as`): a `MOVE` to
+        // it must stay a plain path under the files base, so an empty, `.` or `..` part, or a name
+        // the sync leaves alone, is refused before anything is sent.
+        if !restorable(&item.path) {
+            return Err(StorageError::Failed(format!(
+                "restoring {:?}: that isn't a place a restore can go (an empty, `.` or `..` part, or a name the sync leaves alone); it stays in the trash",
+                item.path
+            )));
+        }
         let trashed = self.trashed(transport)?;
         let Some(t) = trashed.iter().find(|t| t.name == item.id) else {
             return Err(StorageError::NotFound(format!("{} isn't in the trash", item.path)));
@@ -408,6 +417,12 @@ impl ExtraCheck for VersionsCheck {
     fn confirmed(&self) -> bool {
         self.confirmed
     }
+}
+
+/// Whether a restore may `MOVE` an item to `path` under the files base: every part a plain name,
+/// none empty, `.`, `..`, holding a backslash, or one the sync leaves alone (`names::ignored`).
+fn restorable(path: &str) -> bool {
+    !path.is_empty() && path.split('/').all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains('\\') && !names::ignored(part))
 }
 
 #[cfg(test)]
@@ -776,6 +791,21 @@ mod tests {
         let n = server.seen().len();
         assert!(unconfirmed.empty_server_trash().is_err() && unconfirmed.purge_server_trash_item(&items[1]).is_err());
         assert_eq!(server.seen().len(), n);
+    }
+
+    /// A restore goes only to a plain path under the files base: a path with an empty, `.` or `..`
+    /// part, or a name the sync leaves alone, is refused before any request is sent.
+    #[test]
+    fn a_restore_never_moves_outside_the_files_base() {
+        let (server, _) = owncloud(Flags::default());
+        let mut s = driver(&server);
+        for path in ["../../files/other/x.txt", "Docs/../../x.txt", "Docs//x.txt", "./x.txt", ".craftcloud/x.txt", "Docs/a\\b.txt", ""] {
+            let item = TrashItem { id: "x.txt.d1700000000".into(), path: path.into(), trashed_at: String::new() };
+            let n = server.seen().len();
+            assert!(s.restore(&item).is_err(), "{path:?}");
+            assert_eq!(server.seen().len(), n, "nothing sent for {path:?}");
+        }
+        assert!(super::restorable("Docs/Sub/x.txt") && super::restorable("x.txt"));
     }
 
     /// Free space is WebDAV's `quota-available-bytes` on the base: a count, or no limit (`-3`).
