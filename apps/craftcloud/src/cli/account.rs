@@ -53,7 +53,7 @@ pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option
         && experimental::experimental_webdav()
         && let Some(given) = server
         && let Ok(origin) = ServerUrl::parse(given)
-        && let Some((found, detected)) = detect_kind(&origin.to_string())
+        && let Some((found, detected)) = craftcloud_native::connect::detect_kind(origin.as_str())
     {
         if !ctx.json {
             eprintln!("{} at {origin}: signing in the way {} does.", detected.words(), found.words());
@@ -131,23 +131,6 @@ pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option
     }
 }
 
-/// Which known kind of server answers at `origin`, by its `status.php` (Nextcloud, ownCloud and
-/// OpenCloud all have one); `None` for CraftCloud's own server or any other. Only a suggestion:
-/// the check on connect measures what the server allows.
-fn detect_kind(origin: &str) -> Option<(Storage, craftcloud_core::api::nextcloud::Detected)> {
-    if let Some(detected) = nextcloud::detect(origin).or_else(|| owncloud::detect(origin)) {
-        let kind = if detected.is_nextcloud() {
-            Storage::Nextcloud
-        } else if detected.is_owncloud() {
-            Storage::Owncloud
-        } else {
-            return None;
-        };
-        return Some((kind, detected));
-    }
-    opencloud::detect(origin).map(|detected| (Storage::Opencloud, detected))
-}
-
 /// `login <webdav address> --kind webdav --user NAME`: another WebDAV server, with an app or
 /// WebDAV password the person made there, from [`APP_PASSWORD_VAR`] or a prompt (never the
 /// account password, never an argument). The address is checked with one listing, the sign-in
@@ -164,7 +147,9 @@ fn login_webdav(ctx: &mut Ctx, server: Option<&str>, user: Option<&str>) -> Resu
         .trim();
     let secret = match std::env::var(APP_PASSWORD_VAR) {
         Ok(s) if !s.is_empty() => s,
-        _ => super::read_secret(&format!("App or WebDAV password for {user} (an app or WebDAV password, not your account password)"))?,
+        _ => super::read_secret(&format!(
+            "App or WebDAV password for {user} (an app password if the server makes them, else its WebDAV password; kept in the system keychain)"
+        ))?,
     };
     let mut session = AppPasswordSession::new(base.clone(), user, &secret).map_err(CliError::usage)?;
     // One listing shows the address and the password work before anything is saved.

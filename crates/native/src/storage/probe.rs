@@ -175,9 +175,27 @@ fn guarded_on_root(req: &Request, root: &str, probe_folder: &str) -> Result<(), 
 /// Runs the probe to its end (or its first failure) and gives the verdict. `folder_name` is this
 /// device's probe folder ([`folder_name`]).
 pub fn run(transport: &mut dyn Transport, base: &Base, folder_name: &str, profile: Profile<'_>, limits: Limits) -> Verdict {
+    run_watched(transport, base, folder_name, profile, limits, &mut |_| {})
+}
+
+/// [`run`], telling `watch` each step as its first request is about to be sent (the desktop
+/// client shows how far the check is).
+pub fn run_watched(
+    transport: &mut dyn Transport,
+    base: &Base,
+    folder_name: &str,
+    profile: Profile<'_>,
+    limits: Limits,
+    watch: &mut dyn FnMut(craftcloud_core::storage::probe::Step),
+) -> Verdict {
     let mut probe = Probe::new(base.clone(), folder_name, profile);
     let started = Instant::now();
+    let mut at = None;
     while let Some(req) = probe.next() {
+        if at != Some(req.step) {
+            at = Some(req.step);
+            watch(req.step);
+        }
         if let Err(why) = guarded(&req, probe.folder()) {
             probe.fail(&why);
             break;

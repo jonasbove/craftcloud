@@ -1,0 +1,44 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+Tab | ACTIVITY |  | 181,20 80x24
+Tab | FOLDERS |  | 265,20 72x24
+Tab | SETTINGS |  | 341,20 80x24
+GenericContainer |  |  | 
+Status | Up to date | Up to date | 872,24 64x16
+TextRun |  | Up to date | 872,24 64x16
+GenericContainer |  |  | 
+Label |  | SYNCED · CLOUD.EXAMPLE.ORG | 28,608 213x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Everything | 32,80 192x43
+Label |  | is synced. | 32,123 179x43
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ~/CRAFTCLOUD | 32,179 97x14
+Label |  | · | 139,179 7x14
+Label |  | CLOUD.EXAMPLE.ORG | 156,179 139x14
+Label |  | · | 305,179 7x14
+Link | OPEN FOLDER |  | 321,178 89x17
+GenericContainer |  |  | 
+Button | SYNC NOW |  | 32,211 116x34
+Button | PAUSE |  | 156,211 92x34
+Button | OPEN FOLDER |  | 256,211 140x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ACTIVITY | 32,270 64x14
+GenericContainer |  |  | 
+Label |  | · | 106,270 7x14
+Label |  | TODAY | 123,270 40x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Nothing yet. Files you add to ~/CraftCloud show up here as they sync. | 49,318 430x16
+TextRun |  | Nothing yet. Files you add to ~/CraftCloud show up here as they sync. | 49,318 430x16
+Status |  |  | 

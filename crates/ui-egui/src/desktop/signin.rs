@@ -4,7 +4,7 @@
 use craftcloud_core::ServerUrl;
 use egui::{Rect, Ui, vec2};
 
-use super::{DesktopApp, DesktopHost, Key, Screen, folders, host_of};
+use super::{DesktopApp, DesktopHost, Key, Screen, Stage, folders, host_of, servers};
 use crate::chrome::{self, Hero, Icon, Kind, Part, desk};
 use crate::connect::{ConnectAction, ConnectScreen};
 use crate::theme::Tokens as Look;
@@ -32,7 +32,7 @@ pub(super) fn keychain_ui(ui: &mut Ui, area: Rect) {
 
 /// A push button of the sign-in sheets: craft-ui's, styled as CraftCloud's (`framework::button`). The module is also
 /// built for wasm32, which never shows it and has no craft-ui, so there it is CraftCloud's own. Whether it was clicked.
-fn push(ui: &mut Ui, text: &str, kind: Kind, icon: Option<Icon>, enabled: bool) -> bool {
+pub(super) fn push(ui: &mut Ui, text: &str, kind: Kind, icon: Option<Icon>, enabled: bool) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
         crate::framework::button(ui, text, kind, icon, enabled)
@@ -51,8 +51,12 @@ fn error_text(ui: &mut Ui, error: &str) {
 impl<H: DesktopHost> DesktopApp<H> {
     pub(super) fn connect_ui(&mut self, ui: &mut Ui, area: Rect) {
         let t = Look::get(ui.ctx());
-        let checking = self.net.is_waiting(&Key::Config);
+        // Other kinds of server (only with the opt-in): what else answers there, and the picker.
+        let others = self.host.other_servers();
+        let looking = matches!(self.flow.stage(), Stage::Looking);
+        let checking = self.net.is_waiting(&Key::Config) || looking;
         let found = self.net.is_waiting(&Key::Authorize);
+        let mut other = false;
         let host = self.server.as_ref().map(host_of).unwrap_or_default();
         let plain = self.server.as_ref().is_some_and(ServerUrl::is_plain_http);
         let mut action = None;
@@ -71,7 +75,8 @@ impl<H: DesktopHost> DesktopApp<H> {
                                 let how = if plain { " over http:// (not encrypted)" } else { "" };
                                 ("Found", t.good, format!("CraftCloud at {host}{how}"))
                             } else {
-                                ("Checking", t.muted, format!("Looking for CraftCloud at {host}…"))
+                                let what = if looking { "what answers" } else { "for CraftCloud" };
+                                ("Checking", t.muted, format!("Looking {what} at {host}…"))
                             };
                             chrome::badge(ui, tag, tone);
                             ui.add_space(4.0);
@@ -83,6 +88,10 @@ impl<H: DesktopHost> DesktopApp<H> {
                     }
                     if let Some(n) = &self.note {
                         ui.add(egui::Label::new(egui::RichText::new(n).size(13.0).color(t.muted)).wrap());
+                    }
+                    if others && !(checking || found) {
+                        ui.add_space(8.0);
+                        other = servers::link(ui, servers::ANOTHER_KIND).clicked();
                     }
                 }
                 Part::ActionsLeft => {
@@ -98,7 +107,14 @@ impl<H: DesktopHost> DesktopApp<H> {
                 }
             }
         });
-        if let Some(ConnectAction::Continue(url)) = action {
+        if other {
+            let address = match &self.screen {
+                Screen::Connect(c) => c.address.clone(),
+                _ => String::new(),
+            };
+            self.pick_other(&address);
+        } else if let Some(ConnectAction::Continue(url)) = action {
+            self.craftcloud_only = false;
             self.check_server(url);
         }
     }

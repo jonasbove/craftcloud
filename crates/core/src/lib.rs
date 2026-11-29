@@ -4,6 +4,7 @@
 
 pub mod api;
 pub mod catalog;
+pub mod connect;
 pub mod deeplink;
 pub mod http;
 pub mod logging;

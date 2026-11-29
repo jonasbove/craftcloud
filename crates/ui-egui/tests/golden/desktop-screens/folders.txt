@@ -1,0 +1,82 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+Tab | ACTIVITY |  | 181,20 80x24
+Tab | FOLDERS |  | 265,20 72x24
+Tab | SETTINGS |  | 341,20 80x24
+GenericContainer |  |  | 
+Status | Up to date | Up to date | 872,24 64x16
+TextRun |  | Up to date | 872,24 64x16
+GenericContainer |  |  | 
+Label |  | SYNCED 2 MIN AGO · CLOUD.EXAMPLE.ORG | 28,608 295x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Button | Refresh the folder list |  | 32,80 34x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ~/CRAFTCLOUD | 76,90 97x14
+GenericContainer |  |  | 
+Label |  | · | 183,90 7x14
+Label |  | 1,574 FILES HERE | 200,90 130x14
+GenericContainer |  |  | 
+Button | APPLY |  | 836,80 92x34 | disabled
+Button | REVERT |  | 750,80 78x34 | disabled
+ComboBox | Sort: Name | Name | 592,80 150x34
+Label |  | SORT | 552,90 31x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Design | 79,184 49x18
+TextRun |  | Design | 79,184 49x18
+RadioButton | Design: OFF |  | 799,176 56x34
+RadioButton | Design: ON |  | 855,176 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Documents | 79,224 81x18
+TextRun |  | Documents | 79,224 80x18
+RadioButton | Documents: OFF |  | 799,216 56x34
+RadioButton | Documents: ON |  | 855,216 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Music | 79,264 43x18
+TextRun |  | Music | 79,264 43x18
+RadioButton | Music: OFF |  | 799,256 56x34
+RadioButton | Music: ON |  | 855,256 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Photos | 79,304 49x18
+TextRun |  | Photos | 79,304 49x18
+RadioButton | Photos: OFF |  | 799,296 56x34
+RadioButton | Photos: ON |  | 855,296 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Projects | 79,344 58x18
+TextRun |  | Projects | 79,344 57x18
+RadioButton | Projects: OFF |  | 799,336 56x34
+RadioButton | Projects: ON |  | 855,336 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Shared with me | 79,384 110x18
+TextRun |  | Shared with me | 79,384 110x18
+RadioButton | Shared with me: OFF |  | 799,376 56x34
+RadioButton | Shared with me: ON |  | 855,376 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Files at the top level | 79,424 141x18
+TextRun |  | Files at the top level | 79,424 141x18
+RadioButton | Files at the top level: OFF |  | 799,416 56x34
+RadioButton | Files at the top level: ON |  | 855,416 56x34
+Label |  | Switching a folder off removes its local copy from this computer (files changed here and not yet synced stay); the cloud keeps it. Changes take effect when you apply them. | 32,470 885x36
+TextRun |  | Switching a folder off removes its local copy from this computer (files changed here and not yet synced stay); the cloud keeps it. Changes take effect  | 32,470 885x18
+TextRun |  | when you apply them. | 32,488 130x18
+Status |  |  | 

@@ -4,6 +4,7 @@
 
 use craftcloud_core::api::auth::{DeviceStart, Me, Tokens, User};
 use craftcloud_core::sync::{ActivityEvent, ActivityKind, ClientSettings, ConflictCopy, FolderStats, SyncProgress, SyncState};
+#[cfg(feature = "shots")]
 use egui_kittest::Harness;
 
 use super::tests::FakeDesktop;
@@ -88,9 +89,10 @@ fn with(state: SyncState) -> App {
     app
 }
 
-type Scene = (&'static str, fn() -> App);
+pub(super) type Scene = (&'static str, fn() -> App);
 
-fn scenes() -> Vec<Scene> {
+/// The screens as 0.2.0 has them, on CraftCloud's own server (no other kind switched on).
+pub(super) fn scenes() -> Vec<Scene> {
     vec![
         ("connect", || {
             let mut app = signed_out();
@@ -232,6 +234,7 @@ fn themed(mut app: App, id: &str) -> App {
     app
 }
 
+#[cfg(feature = "shots")]
 #[test]
 #[ignore = "renders PNGs for review; needs a GPU"]
 fn shots() {
@@ -239,7 +242,7 @@ fn shots() {
     let dir = std::path::PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
     let only = std::env::var("CRAFTCLOUD_SHOTS_ONLY").ok();
-    for (name, make) in scenes() {
+    for (name, make) in scenes().into_iter().chain(super::server_tests::scenes()) {
         if only.as_deref().is_some_and(|o| !o.split(',').any(|n| n == name)) {
             continue;
         }

@@ -1,0 +1,92 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+GenericContainer |  |  | 
+Status | Signed in | Signed in | 879,24 57x16
+TextRun |  | Signed in | 879,24 57x16
+GenericContainer |  |  | 
+Label |  | SIGNED IN · CLOUD.EXAMPLE.ORG | 28,608 238x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 64,76 44x44
+GenericContainer |  |  | 
+Label |  | Choose what to sync | 122,76 238x28
+TextRun |  | Choose what to sync | 122,76 238x28
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | STEP 3 OF 3 | 122,109 89x14
+GenericContainer |  |  | 
+Label |  | · | 221,109 7x14
+Label |  | FOLDERS | 238,109 56x14
+GenericContainer |  |  | 
+Label |  | 03 Folders | 791,83 105x34
+Label |  | 02 | 752,83 39x34
+Label |  | 01 | 713,83 39x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Local folder | 64,174 78x17
+TextRun |  | Local folder | 64,174 78x17
+Label |  | ~/CraftCloud | 154,174 86x17
+TextRun |  | ~/CraftCloud | 154,174 86x17
+GenericContainer |  |  | 
+Button | Change… |  | 832,171 64x24
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Design | 111,225 49x18
+TextRun |  | Design | 111,225 49x18
+RadioButton | Design: OFF |  | 767,217 56x34
+RadioButton | Design: ON |  | 823,217 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Documents | 111,259 81x18
+TextRun |  | Documents | 111,259 80x18
+RadioButton | Documents: OFF |  | 767,251 56x34
+RadioButton | Documents: ON |  | 823,251 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Music | 111,293 43x18
+TextRun |  | Music | 111,293 43x18
+RadioButton | Music: OFF |  | 767,285 56x34
+RadioButton | Music: ON |  | 823,285 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Photos | 111,327 49x18
+TextRun |  | Photos | 111,327 49x18
+RadioButton | Photos: OFF |  | 767,319 56x34
+RadioButton | Photos: ON |  | 823,319 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Projects | 111,361 58x18
+TextRun |  | Projects | 111,361 57x18
+RadioButton | Projects: OFF |  | 767,353 56x34
+RadioButton | Projects: ON |  | 823,353 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Shared with me | 111,395 110x18
+TextRun |  | Shared with me | 111,395 110x18
+RadioButton | Shared with me: OFF |  | 767,387 56x34
+RadioButton | Shared with me: ON |  | 823,387 56x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Files at the top level | 111,429 141x18
+TextRun |  | Files at the top level | 111,429 141x18
+RadioButton | Files at the top level: OFF |  | 767,421 56x34
+RadioButton | Files at the top level: ON |  | 823,421 56x34
+GenericContainer |  |  | 
+Label |  | 4 of 6 folders · top-level files | 64,543 177x16
+TextRun |  | 4 of 6 folders · top-level files | 64,543 177x16
+GenericContainer |  |  | 
+Button | Start syncing |  | 792,539 104x24
+Status |  |  | 

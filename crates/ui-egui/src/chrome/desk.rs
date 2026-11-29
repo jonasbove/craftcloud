@@ -22,8 +22,9 @@ pub fn dot(ui: &mut Ui, color: Color32, size: f32) {
 }
 
 /// The desktop header: the brand cell, nav cells (none before sign-in), and the status cell at the
-/// right. Returns the nav cell clicked.
-pub fn header(ui: &mut Ui, rect: Rect, nav: &[(&str, bool)], status: &str, status_dot: Color32) -> Option<usize> {
+/// right, with a `badge` after the status words where there is one (DOWNLOAD ONLY, in warn:
+/// design frame `v2-desktop-activity-download-only`). Returns the nav cell clicked.
+pub fn header(ui: &mut Ui, rect: Rect, nav: &[(&str, bool)], status: &str, status_dot: Color32, badge: Option<&str>) -> Option<usize> {
     let t = Tokens::get(ui.ctx());
     let mut clicked = None;
     ui.painter().rect_filled(rect, 0.0, t.bg);
@@ -54,6 +55,10 @@ pub fn header(ui: &mut Ui, rect: Rect, nav: &[(&str, bool)], status: &str, statu
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(16.0);
+            if let Some(badge) = badge {
+                super::badge(ui, badge, t.warn);
+                ui.add_space(8.0);
+            }
             let label = ui.add(egui::Label::new(egui::RichText::new(status).size(13.0).color(t.ink)).truncate());
             label.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Status, true, status));
             ui.add_space(8.0);

@@ -116,6 +116,23 @@ pub fn sign_in(
     poll_every: std::time::Duration,
     give_up_after: std::time::Duration,
 ) -> Result<nc::AppPasswordGrant, String> {
+    sign_in_until(origin, user_agent, open, poll_every, give_up_after, &|| false)
+}
+
+/// What [`sign_in_until`] answers when it was stopped.
+pub const SIGN_IN_STOPPED: &str = "the sign-in was stopped";
+
+/// [`sign_in`] that also ends when `stop` says so (the desktop client's Cancel), looked at before
+/// every poll and at least every quarter second while waiting: a sign-in the person gave up is
+/// never finished behind their back.
+pub fn sign_in_until(
+    origin: &str,
+    user_agent: &str,
+    open: &mut dyn FnMut(&str),
+    poll_every: std::time::Duration,
+    give_up_after: std::time::Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<nc::AppPasswordGrant, String> {
     let started = crate::http::execute(&nc::login_flow_start(origin, user_agent))?;
     let flow = nc::parse_login_flow_start(&started).map_err(|e| format!("starting the sign-in: {e}"))?;
     open(&flow.login_url);
@@ -124,7 +141,17 @@ pub fn sign_in(
         if std::time::Instant::now() > deadline {
             return Err("the sign-in wasn't finished in the browser in time".into());
         }
-        std::thread::sleep(poll_every);
+        let wake = std::time::Instant::now() + poll_every;
+        loop {
+            if stop() {
+                return Err(SIGN_IN_STOPPED.into());
+            }
+            let left = wake.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            std::thread::sleep(left.min(std::time::Duration::from_millis(250)));
+        }
         let resp = crate::http::execute(&nc::login_flow_poll(&flow, user_agent))?;
         match nc::parse_login_flow_poll(&resp).map_err(|e| format!("waiting for the sign-in: {e}"))? {
             nc::FlowPoll::Pending => {}

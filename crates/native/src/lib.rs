@@ -1,6 +1,7 @@
 //! CraftCloud's desktop platform layer: HTTP on worker threads, tokens in the keychain, settings
 //! through craft-settings, and the sync transfers. Only the desktop client depends on it.
 
+pub mod connect;
 pub mod control;
 pub mod experimental;
 #[cfg(test)]

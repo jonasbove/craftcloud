@@ -1,0 +1,189 @@
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 28,20 24x24
+Label |  | CraftCloud | 62,22 87x20
+Tab | ACTIVITY |  | 181,20 80x24
+Tab | FOLDERS |  | 265,20 72x24
+Tab | SETTINGS |  | 341,20 80x24
+GenericContainer |  |  | 
+Status | Up to date | Up to date | 872,24 64x16
+TextRun |  | Up to date | 872,24 64x16
+GenericContainer |  |  | 
+Label |  | SYNCED 2 MIN AGO · CLOUD.EXAMPLE.ORG | 28,608 295x14
+GenericContainer |  |  | 
+Link | Open in browser |  | 826,604 106x23
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | Everything | 32,80 192x43
+Label |  | is synced. | 32,123 179x43
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ~/CRAFTCLOUD | 32,179 97x14
+Label |  | · | 139,179 7x14
+Label |  | CLOUD.EXAMPLE.ORG | 156,179 139x14
+Label |  | · | 305,179 7x14
+Label |  | 1,574 FILES | 321,179 89x14
+Label |  | · | 420,179 7x14
+Link | OPEN FOLDER |  | 437,178 89x17
+GenericContainer |  |  | 
+Button | SYNC NOW |  | 32,211 116x34
+Button | PAUSE |  | 156,211 92x34
+Button | OPEN FOLDER |  | 256,211 140x34
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ACTIVITY | 32,270 64x14
+GenericContainer |  |  | 
+Label |  | · | 106,270 7x14
+Label |  | TODAY | 123,270 40x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Button | Open Documents/Reports/Q3 report.docx |  | 49,294 862x40
+GenericContainer |  |  | 
+Label |  | UP | 107,304 84x20
+GenericContainer |  |  | 
+Label |  | Documents/Reports/Q3 report.docx | 205,306 220x16
+GenericContainer |  |  | 
+Label |  | 248 KB · previous version kept | 738,306 173x15
+Button | Open Notes/Ideas.md |  | 49,334 862x40
+GenericContainer |  |  | 
+Label |  | UP | 107,344 84x20
+GenericContainer |  |  | 
+Label |  | Notes/Ideas.md | 205,346 97x16
+GenericContainer |  |  | 
+Label |  | 3.0 KB | 874,346 37x15
+Button | Open Design/Poster.psd |  | 49,374 862x40
+GenericContainer |  |  | 
+Label |  | DOWN | 107,384 84x20
+GenericContainer |  |  | 
+Label |  | Design/Poster.psd | 205,386 112x16
+GenericContainer |  |  | 
+Label |  | 42.1 MB | 867,386 44x15
+Button | Review Finance/Budget 2027.xlsx |  | 49,414 862x40
+GenericContainer |  |  | 
+Label |  | CONFLICT | 107,424 84x20
+GenericContainer |  |  | 
+Label |  | Finance/Budget 2027.xlsx | 205,426 159x16
+GenericContainer |  |  | 
+Label |  | 91.0 KB · kept both | 805,426 106x15
+Button | Open Finance/Old budget.xlsx |  | 49,454 862x40
+GenericContainer |  |  | 
+Label |  | DELETED | 107,464 84x20
+GenericContainer |  |  | 
+Label |  | Finance/Old budget.xlsx | 205,466 149x16
+GenericContainer |  |  | 
+Label |  | to the cloud trash | 812,466 99x15
+Button | Open Photos/2026/IMG_2041.CR3 |  | 49,494 862x40
+GenericContainer |  |  | 
+Label |  | DOWN | 107,504 84x20
+GenericContainer |  |  | 
+Label |  | Photos/2026/IMG_2041.CR3 | 205,506 174x16
+GenericContainer |  |  | 
+Label |  | 28.6 MB | 864,506 47x15
+Button | Open Projects/Studio/Floorplan.dwg |  | 49,534 862x40
+GenericContainer |  |  | 
+Label |  | UP | 107,544 84x20
+GenericContainer |  |  | 
+Label |  | Projects/Studio/Floorplan.dwg | 205,546 186x16
+GenericContainer |  |  | 
+Label |  | 3.4 MB | 871,546 40x15
+ScrollBar |  |  | 901,294 10x275
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Image |  |  | 64,50 44x44
+GenericContainer |  |  | 
+Label |  | Settings | 122,50 96x28
+TextRun |  | Settings | 122,50 95x28
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | CRAFTCLOUD 0.2.0 | 122,83 130x14
+GenericContainer |  |  | 
+Label |  | · | 262,83 7x14
+Label |  | STUDIO | 279,83 48x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ACCOUNT | 79,153 382x14
+GenericContainer |  |  | 
+Label |  | cloud.example.org | 167,190 122x17
+TextRun |  | cloud.example.org | 167,190 122x17
+GenericContainer |  |  | 
+Label |  | john | 167,230 28x17
+TextRun |  | john | 167,230 28x17
+Label |  | THIS DEVICE | 79,267 382x14
+GenericContainer |  |  | 
+TextInput | THIS DEVICE | Studio | 79,289 382x34
+TextRun |  | Studio | 89,297 41x17
+Label |  | Names the conflict copies made on this computer. | 79,331 382x15
+TextRun |  | Names the conflict copies made on this computer. | 79,331 283x15
+Button | SIGN OUT |  | 79,362 382x34
+Label |  | Signing out keeps your files in the local folder. | 79,406 382x15
+TextRun |  | Signing out keeps your files in the local folder. | 79,406 260x15
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | ON THIS COMPUTER | 499,153 382x14
+GenericContainer |  |  | 
+Label |  | Start at login | 499,190 84x17
+TextRun |  | Start at login | 499,190 83x17
+GenericContainer |  |  | 
+RadioButton | Start at login: OFF |  | 769,181 56x34
+RadioButton | Start at login: ON |  | 825,181 56x34
+GenericContainer |  |  | 
+Label |  | Syncing | 499,230 53x17
+TextRun |  | Syncing | 499,230 53x17
+GenericContainer |  |  | 
+RadioButton | Syncing: PAUSED |  | 737,221 72x34
+RadioButton | Syncing: ACTIVE |  | 809,221 72x34
+GenericContainer |  |  | 
+Label |  | Appearance | 499,270 81x17
+TextRun |  | Appearance | 499,270 80x17
+GenericContainer |  |  | 
+RadioButton | Appearance: SYSTEM |  | 690,261 72x34
+RadioButton | Appearance: DARK |  | 762,261 55x34
+RadioButton | Appearance: LIGHT |  | 817,261 64x34
+GenericContainer |  |  | 
+Label |  | Theme | 499,310 46x17
+TextRun |  | Theme | 499,310 45x17
+GenericContainer |  |  | 
+ComboBox | Catppuccin |  | 651,301 230x34
+GenericContainer |  |  | 
+Label |  | Check for updates | 499,350 122x17
+TextRun |  | Check for updates | 499,350 121x17
+GenericContainer |  |  | 
+RadioButton | Check for updates: OFF |  | 769,341 56x34
+RadioButton | Check for updates: ON |  | 825,341 56x34
+GenericContainer |  |  | 
+Label |  | ABOUT | 499,421 382x14
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Label |  | CRAFTCLOUD 0.2.0 | 499,450 130x14
+GenericContainer |  |  | 
+Label |  | · | 639,450 7x14
+Label |  | LINUX X86_64 | 656,450 97x14
+GenericContainer |  |  | 
+Label |  | · | 499,472 7x14
+Label |  | MIT OR APACHE-2.0 | 516,472 139x14
+GenericContainer |  |  | 
+Link | SOURCE |  | 499,506 48x17
+Label |  | · | 557,507 7x14
+Link | RELEASE NOTES |  | 573,506 106x17
+Label |  | · | 689,507 7x14
+Link | REPORT A PROBLEM |  | 706,506 130x17
+Label |  | Look based on ArtCraft Launcher by the ArtCraft team. | 499,543 382x15
+TextRun |  | Look based on ArtCraft Launcher by the ArtCraft team. | 499,543 310x15
+ScrollBar |  |  | 910,116 10x430
+GenericContainer |  |  | 
+GenericContainer |  |  | 
+Button | DONE |  | 812,560 84x34
+Status |  |  | 

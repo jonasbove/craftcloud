@@ -2,8 +2,8 @@
 
 **Stage: early alpha** · version 0.2.0 (share links and version history on the web, the Windows fixes, server hardening)
 
-> **Last reviewed:** 2026-11-14 · **Last updated:** 2026-11-26 · **Change:** minor (the desktop client says when a new version is out; version 0.2.0; the web header's Apps menu for the Craft web apps, for 0.3.0; M9 moves to
-> 0.3.0; M9 pull requests 1 to 8, the sync engine behind a storage trait, sync modes, the check on connect with `craftcloud server check`, the generic WebDAV driver, the client trash's retention, the Nextcloud, ownCloud and OpenCloud profiles, the trash and version commands and the runtime watch, all behind the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in); on Linux the tray counts as up only while a tray
+> **Last reviewed:** 2026-11-14 · **Last updated:** 2026-11-29 · **Change:** minor (the desktop client says when a new version is out; version 0.2.0; the web header's Apps menu for the Craft web apps, for 0.3.0; M9 moves to
+> 0.3.0; M9 pull requests 1 to 8 and 10, the sync engine behind a storage trait, sync modes, the check on connect with `craftcloud server check`, the generic WebDAV driver, the client trash's retention, the Nextcloud, ownCloud and OpenCloud profiles, the trash and version commands and the runtime watch, and the desktop's choice of server with what the check found, all behind the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in); on Linux the tray counts as up only while a tray
 > host is on the bus, so closing the window on stock GNOME quits instead of leaving an invisible client; a start at
 > login stays in the tray on Windows and X11, and opens the window where there is no tray; an offline desktop window waits before asking who is signed in again; the
 > release checklist and the Release workflow check the Craft web app pins; an idle window uses next to no CPU; trace
@@ -56,7 +56,7 @@ backup of anything you sync with it.
 | M6 Files on demand | Placeholders that download when opened (Windows, Linux, macOS) | Design only |
 | M7 Signed desktop builds | Signed and notarized macOS builds, signed Windows builds | Not started; v1 is unsigned |
 | M8 Native NixOS deployment | OxiCloud, Caddy and craftcloud-admin as NixOS services without Docker, with the Craft web apps built by Nix from `apps.toml`; then, as a trial, the server image built by Nix from the same parts | Not started; the NixOS module runs the Docker image today |
-| M9 Any WebDAV server as the storage | The desktop client and command line sync with any WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav` …), not only OxiCloud: a check of the server on connect, and the client's own trash and versions where the server has none | In progress for 0.3.0: pull requests 1 to 8 of the plan ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 14) are on `main`, behind the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in until the release; the storage trait with OxiCloud as its first driver, the sync modes (two-way, download only, refused) with the plan cut to each, the check on connect (the probe's steps and verdict in `core`, its runner in `native`, `craftcloud server check`) and the generic WebDAV driver (an app-password sign-in, the client's own trash by `MOVE` and versions by `COPY`, the command line's file and sync commands through the trait, the client trash's 30-day retention by the server's clock, the trash and version commands through the trait, the check's re-run schedule and the runtime watch) are in; without the opt-in a person sees only `server check`, which reports CraftCloud's own server's known capabilities. The live suite runs against Nextcloud, ownCloud, OpenCloud, `rclone serve webdav` and Apache `mod_dav` by hand (`CRAFTCLOUD_TEST_KIND`, `tests/other-servers/`), asserting the mode each gets. Nextcloud's profile is in (6: Login Flow v2, its trash and versions after the check's round trips, the checksum check on every write), ownCloud's (7: an app password, its trash bin by file id and versions by `meta/…/v/` after the same round trips, the checksum check), and OpenCloud's (8: an app token from its web UI, the personal space, its trash and versions, and download only whatever the check measures, the profile's ceiling on the mode). Next: the CI job (9), the desktop's Connect sheet (10) |
+| M9 Any WebDAV server as the storage | The desktop client and command line sync with any WebDAV server (Nextcloud, ownCloud, a NAS, `rclone serve webdav` …), not only OxiCloud: a check of the server on connect, and the client's own trash and versions where the server has none | In progress for 0.3.0: pull requests 1 to 8 and 10 of the plan ([WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 14) are on `main`, behind the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in until the release; the storage trait with OxiCloud as its first driver, the sync modes (two-way, download only, refused) with the plan cut to each, the check on connect (the probe's steps and verdict in `core`, its runner in `native`, `craftcloud server check`) and the generic WebDAV driver (an app-password sign-in, the client's own trash by `MOVE` and versions by `COPY`, the command line's file and sync commands through the trait, the client trash's 30-day retention by the server's clock, the trash and version commands through the trait, the check's re-run schedule and the runtime watch) are in; without the opt-in a person sees only `server check`, which reports CraftCloud's own server's known capabilities. The live suite runs against Nextcloud, ownCloud, OpenCloud, `rclone serve webdav` and Apache `mod_dav` by hand (`CRAFTCLOUD_TEST_KIND`, `tests/other-servers/`), asserting the mode each gets. Nextcloud's profile is in (6: Login Flow v2, its trash and versions after the check's round trips, the checksum check on every write), ownCloud's (7: an app password, its trash bin by file id and versions by `meta/…/v/` after the same round trips, the checksum check), and OpenCloud's (8: an app token from its web UI, the personal space, its trash and versions, and download only whatever the check measures, the profile's ceiling on the mode). The desktop's Connect sheet is in (10: detection after a miss, which names Nextcloud, ownCloud and OpenCloud by their `status.php`, the picker of CraftCloud, Nextcloud, ownCloud, OpenCloud and other WebDAV servers, sign-in per kind (the browser for Nextcloud, a user name with an app password for ownCloud or an app token for OpenCloud, with where to make it), the check off the window's thread with its panels (OpenCloud's download only with its reason), Settings › Server). Next: the CI job (9) |
 | M10 No Python in the tree | The operator scripts without Python (sh and curl) and the packaging icons in Rust (0.3.0), then the design build (`design/tools`, FigCraft) as `cargo xtask design` | Part 1 done for 0.3.0 (the scripts need only sh and curl; `cargo xtask icons`); the design build later |
 
 ## Current focus
@@ -111,9 +111,7 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
    - **Known servers add what they have.** Nextcloud and ownCloud: their own trash, versions and file ids, and
      Nextcloud's sign-in in the browser (Login Flow v2). Elsewhere the person signs in with an app password made on
      the server; a plain WebDAV server that has only the account's password gets that, kept in the keychain, and
-     the sign-in is to say so. Still to change: the command line's prompt (`apps/craftcloud/src/cli/account.rs`,
-     "not your account password"), the `secrets.rs` comment and CLI.md's "(never your account password)"; the
-     desktop's wording comes with the Connect sheet (M9 pull request 10).
+     the sign-in says so: the desktop's WebDAV form, the command line's prompt and CLI.md (M9 pull request 10).
    - Desktop and command line only; the web frontend stays with OxiCloud. It changes how the sync decides, so it
      comes with an "upgrade all devices together" entry in [RELEASE-NOTES.md](RELEASE-NOTES.md).
    - The design, with the decisions taken: [WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) (the storage trait, the check,
@@ -153,6 +151,24 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
   `smoke-test` need only sh and curl, and the packaging icons come from `cargo xtask icons`; nothing in `.github/`,
   `docker/`, the Dockerfile, `compose.yaml` or `nix/` runs Python. The design build in `design/tools/` is the one
   Python left (part 2). AGENTS.md and the Upcoming list now say so.
+- 2026-11-26: Desktop (M9, pull request 10 of [WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 14): choosing a server,
+  and what the check found, behind the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in. When an address doesn't answer as
+  a CraftCloud server, the Connect sheet asks what does and says so ("Nextcloud 31 at cloud.example.org",
+  "ownCloud 10.15.3 at …", "OpenCloud 9.1.1 at …", from `status.php`, the same detection as `craftcloud login`);
+  "Another kind of server" offers CraftCloud, Nextcloud, ownCloud, OpenCloud and other WebDAV servers. Nextcloud
+  signs in in the browser (Login Flow v2); ownCloud with the user name and an app password made in its Settings ›
+  Security, OpenCloud with the user name and an app token made in its Account › App Tokens (each form says where,
+  and never asks for the account password; the same steps as `login --kind owncloud|opencloud`); another WebDAV
+  server with its address, a user name and an app or WebDAV password. The check on connect then runs on a thread
+  of its own with its steps shown, and two-way goes on to the folders while download only and not possible show
+  their panel, with the reason and "What was checked"; OpenCloud is always download only (the profile's ceiling),
+  its panel giving what the check measured or, where nothing measured explains it, the ceiling's own reason.
+  Signing out says where the app password or token is removed. Settings › Server shows the kind, the address (said once), the mode, the last check,
+  Check again and Open in the browser. The steps are a state machine in `crates/core/src/connect.rs`; the jobs are
+  `crates/native/src/connect.rs`, where a sign-in given up, or one whose check fails right after it, is never kept. The new
+  buttons are craft-ui's. CraftCloud's own server is not probed (Q3) and behaves as before: without the opt-in every
+  existing screen is compared widget by widget with the build before. Frames: design pass 3
+  ([design-notes/pass-3.md](design-notes/pass-3.md)).
 - 2026-11-26: Desktop: craft-ui's buttons on the sign-in sheets (Connect, Continue in your browser, Choose what to
   sync), the first step of adopting craft-libs' craft-ui, on the desktop client only, as craft-launcher hosts it
   (`crates/ui-egui/src/framework.rs`): the runtime is installed on the window before its first pass, is handed the
@@ -796,4 +812,5 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 | 2026-11-18 | minor | M9 pull request 6: the Nextcloud profile (Login Flow v2, its trash and versions after the check's round trips, the checksum check on every write, Q13), behind the opt-in; OxiCloud syncs as before. |
 | 2026-11-18 | minor | M9 pull request 8: the OpenCloud profile (an app token from its web UI, the personal space, its trash and versions, download only whatever the check measures: a profile's ceiling on the mode, Q1), behind the opt-in; OxiCloud syncs as before. |
 | 2026-11-22 | minor | Start at login from the Flatpak, through the Background portal. |
+| 2026-11-26 | minor | M9 pull request 10: the desktop's choice of server and what the check found, behind the opt-in; CraftCloud's own server as before. |
 | 2026-11-29 | minor | M8: the server image built by Nix from the same parts as the NixOS services, as a trial beside the Dockerfile. |
