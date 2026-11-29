@@ -55,7 +55,7 @@ later question ([FILES-ON-DEMAND.md](../../FILES-ON-DEMAND.md)).
 
 ## Constraints
 
-- **Rust only** (Rust rule 4): the editor page is CraftCloud's egui/wasm frontend; the iframe and the calls into
+- **Rust only** (AGENTS.md rule 11): the editor page is CraftCloud's egui/wasm frontend; the iframe and the calls into
   it go through `web-sys`/`js-sys`, no handwritten JavaScript.
 - **Never break wasm**; the web frontend's size is watched (`crates/ui-egui` builds for `wasm32-unknown-unknown`).
 - **Same origin:** the `-apps` image serves the apps under `/apps/<id>/`, same-origin with the frontend, behind

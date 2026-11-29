@@ -124,6 +124,15 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 
 ## Progress log
 
+- 2026-11-29: Agents: AGENTS.md starts with the Craft repositories' current shared rules, the `craft-agents` block
+  (craft-contrib's `standards/app-agents.md`, RFC-0072), written with craft-common-actions' `house_rules.py
+  write-agents`; the retired house-rules blocks are gone. CraftCloud's own instructions follow under `## This
+  repository`, with every departure from the shared rules said there and why (personal-account repository, merges
+  only on the maintainer's yes, agent attribution, `PLAN.md`, no-panic status, vendored fonts and `NOTICE`, the
+  planned `craftcloud-shim.js`, `jiff`, licences, CI written out by hand) and the SHOULD rules not followed yet
+  (rule 19's progress-log fragments, rule 30's one integration test binary per crate, rule 16's translations). A
+  new `house-rules.yml` workflow calls the shared check, as craft-launcher does. Stale "private repository" wording
+  fixed; the rule numbers WEBDAV-STORAGE.md and the web editor design cite follow the new block.
 - 2026-11-29: Roadmap: M8 gains a second step, a trial of building the server image with Nix from the same parts
   as the NixOS services (OxiCloud still taken unmodified from the same pinned upstream release),
   beside the Dockerfile until it passes the same tests.
