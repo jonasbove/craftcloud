@@ -288,10 +288,9 @@ README's Status section in step.
   and by hand (`release.yml`). That was chosen while the repository was private, where their minutes cost 10× and 2×;
   in a public repository they cost nothing, and adding them to CI is a maintainer decision.
   - `other-servers` runs the same two suites against Nextcloud, ownCloud, OpenCloud, `rclone serve webdav` and
-    Apache `mod_dav`, one matrix entry per service of `tests/other-servers/compose.yaml`, with
-    the old `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` still set for that job (nothing reads it since 0.3.0). It runs when the `changes` job finds the sync, the
-    storage drivers, the live tests, the test servers or `ci.yml` among the changed files, every night (the only
-    job the nightly run has) and by hand.
+    Apache `mod_dav`, one matrix entry per service of `tests/other-servers/compose.yaml`. It runs when the
+    `changes` job finds the sync, the storage drivers, the live tests, the test servers or `ci.yml` among the
+    changed files, every night (the only job the nightly run has) and by hand.
 - `.github/workflows/release.yml` (**Release**, replaces the old `desktop.yml`): on `v*` tags and by hand, the
   Craft apps' release file set from `packaging/` (Linux AppImage, deb, rpm, tar.gz, Flatpak and Arch packages for
   x86_64 and aarch64; Windows x64 and arm64 MSI and portable zip; a universal macOS DMG; FreeBSD and Linux riscv64
