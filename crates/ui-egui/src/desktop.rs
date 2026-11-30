@@ -106,14 +106,8 @@ pub trait DesktopHost: Backend {
         None
     }
 
-    // --- Other kinds of server (docs/WEBDAV-STORAGE.md § 11). Every default does nothing, so a
-    // host without them (and a build without the opt-in) shows nothing new. ---
+    // --- Other kinds of server (docs/WEBDAV-STORAGE.md § 11). ---
 
-    /// Whether other kinds of server are switched on (the opt-in of § 16). `false`: the window
-    /// draws nothing of them and never asks.
-    fn other_servers(&self) -> bool {
-        false
-    }
     /// Starts `ask` on a thread of its own and returns at once; whatever was under way is given
     /// up. The answers come through [`DesktopHost::news`].
     fn ask(&mut self, _ask: Ask) {}
@@ -387,14 +381,6 @@ impl<H: DesktopHost> DesktopApp<H> {
         self.tokens = None;
         self.error = Some(why);
         self.screen = Screen::Connect(ConnectScreen::new(self.settings.server.clone()));
-    }
-
-    /// The saved settings name a kind of server this build (or this desktop client) won't sync
-    /// with (docs/WEBDAV-STORAGE.md § 16): nothing syncs, no sign-in is read, and the window
-    /// opens on the Connect sheet with `why`. The host decides this; the window only says it.
-    pub fn refuse(&mut self, why: String) {
-        self.net = Net::default();
-        self.saved_sign_in_failed(why);
     }
 
     pub fn new(ctx: &egui::Context, mut host: H, settings: ClientSettings, tokens: Option<Tokens>) -> Self {

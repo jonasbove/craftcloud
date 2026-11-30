@@ -8,9 +8,7 @@
 //! session that refuses a password over plain http ([`AppPasswordSession`]), Nextcloud's Login
 //! Flow v2 and user id ([`nextcloud`]), ownCloud's user id ([`owncloud`]), OpenCloud's personal
 //! space ([`opencloud`]), the profile for the kind ([`profile::for_kind`]) and the check on connect
-//! ([`WebDav::connect_watched`]). Everything is behind the opt-in
-//! ([`crate::experimental`]): without it a [`Connector`] answers every ask with the refusal and
-//! sends nothing.
+//! ([`WebDav::connect_watched`]).
 //!
 //! **A sign-in the person gave up is never kept.** Every ask is a job with a number; Cancel and
 //! every new ask move the number on. A job whose number has passed saves no sign-in, removes one
@@ -28,7 +26,6 @@ use craftcloud_core::storage::probe::{Base, PROPFIND_BODY, Step, StoredCheck};
 use craftcloud_core::storage::{Mode, mode_for};
 use craftcloud_core::sync::{ClientSettings, Storage};
 
-use crate::experimental;
 use crate::http::Waker;
 use crate::secrets::{Credential, TokenStore};
 use crate::session::AppPasswordSession;
@@ -76,8 +73,6 @@ pub struct Connector {
     shared: Arc<Shared>,
     stores: Stores,
     open: Opener,
-    /// The opt-in (docs/WEBDAV-STORAGE.md § 16), asked once when the client starts.
-    experimental: bool,
     /// How long the check may take, and how often a browser sign-in is asked about.
     pub limits: Limits,
     pub poll_every: Duration,
@@ -143,37 +138,16 @@ impl Job {
 
 impl Connector {
     /// A connector keeping sign-ins in the system keychain and opening the system browser.
-    /// `experimental` is the opt-in ([`experimental::experimental_webdav`]).
-    pub fn new(dir: Option<&Path>, waker: Waker, experimental: bool) -> Self {
+    pub fn new(dir: Option<&Path>, waker: Waker) -> Self {
         let fallback = dir.map(Path::to_path_buf);
         let stores: Stores = Arc::new(move |server| TokenStore::new(server, fallback.as_deref()));
-        Self::with(
-            dir,
-            waker,
-            experimental,
-            stores,
-            Arc::new(|url| crate::open_url(url).map_err(|e| log::warn!("couldn't open the browser: {e}")).is_ok()),
-        )
+        Self::with(dir, waker, stores, Arc::new(|url| crate::open_url(url).map_err(|e| log::warn!("couldn't open the browser: {e}")).is_ok()))
     }
 
     /// A connector with its own sign-in store and browser (tests).
-    pub fn with(dir: Option<&Path>, waker: Waker, experimental: bool, stores: Stores, open: Opener) -> Self {
+    pub fn with(dir: Option<&Path>, waker: Waker, stores: Stores, open: Opener) -> Self {
         let shared = Arc::new(Shared { current: AtomicU64::new(0), state: Mutex::default(), keychain: Mutex::default() });
-        Self {
-            dir: dir.map(Path::to_path_buf),
-            waker,
-            shared,
-            stores,
-            open,
-            experimental,
-            limits: Limits::default(),
-            poll_every: Duration::from_secs(1),
-        }
-    }
-
-    /// Whether other kinds of server are switched on in this client.
-    pub fn experimental(&self) -> bool {
-        self.experimental
+        Self { dir: dir.map(Path::to_path_buf), waker, shared, stores, open, limits: Limits::default(), poll_every: Duration::from_secs(1) }
     }
 
     /// Reads the saved check from the settings folder on a thread of its own (for Settings ›
@@ -231,12 +205,6 @@ impl Connector {
             limits: self.limits,
             poll_every: self.poll_every,
         };
-        if !self.experimental {
-            // Never reached from the window (it draws nothing new without the opt-in); refused
-            // here too, so no other caller can get past it.
-            job.fail(Failure::NotAllowed(experimental::REFUSED.into()));
-            return;
-        }
         let settings = settings.clone();
         let failed = job.clone();
         let spawned = std::thread::Builder::new().name("craftcloud-connect".into()).spawn(move || run(&job, ask, &settings));
@@ -328,12 +296,6 @@ struct SignedIn {
     profile: Box<dyn ServerProfile>,
 }
 
-/// Refuses a kind this build doesn't sync with (none with the opt-in, every kind has a driver).
-fn allowed(kind: Storage) -> Result<(), Failure> {
-    let probe = ClientSettings { storage: kind, ..ClientSettings::default() };
-    experimental::allowed(&probe, true).map_err(|why| Failure::NotAllowed(why.to_owned()))
-}
-
 /// The server's address as an origin, and that a password may travel to it.
 fn origin_of(address: &str) -> Result<(ServerUrl, Base), Failure> {
     let origin = ServerUrl::parse(address).map_err(|e| Failure::Address(e.to_string()))?;
@@ -361,7 +323,6 @@ fn sign_in_failure(session: &AppPasswordSession, at: &str, secret: &str, why: St
 /// The password is never the account's (the wording is the guard; a server can't tell which kind
 /// it was given). The steps are `craftcloud login --kind …`'s.
 fn password(job: &Job, kind: Storage, address: &str, user: &str, secret: &str) -> Result<SignedIn, Failure> {
-    allowed(kind)?;
     let secret_name = craftcloud_core::connect::secret_name(kind);
     // What a refusal names: the app password or token where the kind has one of its own.
     let refused = if craftcloud_core::connect::secret_where(kind).is_some() { secret_name } else { "password" };
@@ -448,7 +409,6 @@ fn password(job: &Job, kind: Storage, address: &str, user: &str, secret: &str) -
 /// page, the job asks until the person has finished there (or gave up here), and the server
 /// hands over an app password made for this device. Then as [`password`].
 fn browser(job: &Job, kind: Storage, address: &str) -> Result<(), Failure> {
-    allowed(kind)?;
     if kind != Storage::Nextcloud {
         return Err(Failure::NotAllowed(NO_SUCH_SIGN_IN.into()));
     }
@@ -505,7 +465,6 @@ fn recheck(job: &Job, settings: &ClientSettings) -> Result<(), Failure> {
 
 /// The session and profile the saved settings and the keychain give.
 fn saved_session(stores: &Stores, settings: &ClientSettings) -> Result<(AppPasswordSession, Box<dyn ServerProfile>), Failure> {
-    experimental::allowed(settings, true).map_err(|why| Failure::NotAllowed(why.to_owned()))?;
     let base = Base::parse(&settings.dav_url).map_err(|e| Failure::Other(format!("the saved WebDAV address: {e}")))?;
     let Some(Credential::AppPassword { user, secret }) = stores(&settings.server).load_credential() else {
         return Err(Failure::Refused(NO_SIGN_IN.into()));

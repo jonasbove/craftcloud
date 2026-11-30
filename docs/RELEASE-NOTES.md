@@ -2,9 +2,18 @@
 
 ## Unreleased
 
-- **ownCloud, experimental and off.** With `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, `craftcloud login cloud.example.org
-  --kind owncloud --user NAME` signs in to an ownCloud 10 with an app password you make in its Settings › Security ›
-  "App passwords / tokens" (your account password never reaches CraftCloud; ownCloud has no browser sign-in a client
+- **CraftCloud syncs with Nextcloud, ownCloud, OpenCloud (download only) and other WebDAV servers.** Nothing needs
+  switching on any more: the environment variable `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` the test builds asked for is
+  gone, and setting it changes nothing. The command line offers `craftcloud login SERVER --kind
+  nextcloud|owncloud|opencloud|webdav` (in `--help` now), and `craftcloud login SERVER` without `--kind` signs in the
+  way a Nextcloud, ownCloud or OpenCloud there says it is; `craftcloud server check` measures such a server. The
+  desktop client's Connect sheet offers "Another kind of server" (and looks what answers at an address that isn't
+  CraftCloud's), and Settings shows the Server panel with what the check found. CraftCloud's own server syncs
+  exactly as before. The entries below say what each kind does. **A new kind of server: upgrade all devices
+  together.** No CraftCloud before 0.3.0 can sync an account on a Nextcloud, ownCloud, OpenCloud or other WebDAV
+  server: each device that syncs such an account must run 0.3.0 or later.
+- **ownCloud.** `craftcloud login cloud.example.org --kind owncloud --user NAME` signs in to an ownCloud 10 with an
+  app password you make in its Settings › Security › "App passwords / tokens" (your account password never reaches CraftCloud; ownCloud has no browser sign-in a client
   can use without an admin), and the sync uses ownCloud's own trash bin and versions once the check on connect has
   confirmed them: a delete lands in the trash bin, `trash ls|restore` and `versions` work on them, and `trash
   rm|empty` delete from it for good on your command (the sync and the check on connect never do). ownCloud reuses a
@@ -13,11 +22,10 @@
   write by someone else in that second is kept as a conflict copy, never overwritten. `logout` forgets the app
   password and says where to revoke it. **A new kind of server: upgrade all devices together.** Every device that
   syncs an account on an ownCloud must run this version or later: no earlier CraftCloud can sync with one (a generic
-  WebDAV sign-in to an ownCloud, made with an earlier build of this opt-in, keeps its client trash in
+  WebDAV sign-in to an ownCloud, made with an earlier test build, keeps its client trash in
   `.craftcloud/trash/`; sign in again with `--kind owncloud`).
-- **OpenCloud, experimental and off: download only.** With `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, `craftcloud login
-  cloud.example.org --kind opencloud --user NAME` signs in to an OpenCloud with an app token you make in its web UI
-  (Account › App Tokens › New; it works with OpenCloud's defaults, nothing for an admin to switch on; your account
+- **OpenCloud: download only.** `craftcloud login cloud.example.org --kind opencloud --user NAME` signs in to an
+  OpenCloud with an app token you make in its web UI (Account › App Tokens › New; it works with OpenCloud's defaults, nothing for an admin to switch on; your account
   password never reaches CraftCloud). The sync is **download only** there, whatever the check on connect measures:
   OpenCloud's write guards don't hold when two clients write at once (reported upstream, docs/UPSTREAM.md H), so
   files come down to this computer, changes made here stay here and are listed as not uploaded, and a file deleted
@@ -99,9 +107,8 @@
   waits instead of copying. Nothing needs care when updating, and devices need not be upgraded together: what the
   sync skips and how a plan is decided are unchanged, the new client only writes nothing while such a move waits,
   and an earlier client beside it does what it always did, which every version syncs as an ordinary change.
-- **Nextcloud, experimental and off.** With `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, `craftcloud login cloud.example.org
-  --kind nextcloud` signs in to a Nextcloud through the browser the way its own clients do (an app password is made
-  for this computer; your account password never reaches CraftCloud; `--user NAME` takes an app password you made
+- **Nextcloud.** `craftcloud login cloud.example.org --kind nextcloud` signs in to a Nextcloud through the browser
+  the way its own clients do (an app password is made for this computer; your account password never reaches CraftCloud; `--user NAME` takes an app password you made
   in Settings › Security instead), and the sync uses Nextcloud's own trash and versions once the check on connect
   has confirmed them: a delete lands in Nextcloud's trash bin, `trash ls|restore` and `versions` work on them, and
   `trash rm|empty` delete from it for good on your command (the sync and the check on connect never do). Nextcloud
@@ -109,23 +116,20 @@
   upload carries its checksum and is read back; a write by someone else in that second is kept as a conflict copy,
   never overwritten. `logout` deletes the app password on the server. **A new kind of server: upgrade all devices
   together.** Every device that syncs an account on a Nextcloud must run this version or later: no earlier
-  CraftCloud can sync with one (a generic WebDAV sign-in to a Nextcloud, made with an earlier build of this opt-in,
+  CraftCloud can sync with one (a generic WebDAV sign-in to a Nextcloud, made with an earlier test build,
   keeps its client trash in `.craftcloud/trash/`; sign in again with `--kind nextcloud`).
 - **`craftcloud versions … restore` never overwrites a newer file.** The restore now writes the kept version only if
   the file is still the one it saw; a change made meanwhile (another device, a Craft app) is kept and the restore
   says so (exit code 5). The web's restore already worked this way. Nothing else needs care when updating: the
   sync's decisions don't change.
-- **Other WebDAV servers, experimental and off.** The command line can sign in to any other WebDAV server
+- **Other WebDAV servers.** The command line can sign in to any other WebDAV server
   (`craftcloud login <WebDAV address> --kind webdav --user NAME`, with an app or WebDAV password) and sync with it,
   keeping its own trash and versions in `.craftcloud/` there; the check on connect decides two-way or download
   only. On such a server the client trash and version commands work too (`craftcloud trash ls|restore|rm|empty`,
   `craftcloud versions`), the client trash keeps an entry 30 days (by the server's clock; only `trash empty` clears
   it sooner), the check re-runs by itself when it is more than a day old or the server's version string changed, and
-  the sync drops to download only (and says so) if the server ever replaces a file it was told to leave alone. All
-  of it is switched off unless the environment variable `CRAFTCLOUD_EXPERIMENTAL_WEBDAV` is exactly `1`
-  (nothing in the release, its packaging or its settings sets it): without it, `--kind` isn't offered, and a
-  settings file naming another kind of server is refused with a message, nothing synced. CraftCloud's own server
-  syncs exactly as before. The 30-day trash sweep and the drop to download only are rules only this version's
+  the sync drops to download only (and says so) if the server ever replaces a file it was told to leave alone.
+  CraftCloud's own server syncs exactly as before. The 30-day trash sweep and the drop to download only are rules only this version's
   clients follow; that is fine, because no earlier CraftCloud can sync with such a server at all (below).
   **A new kind of server: upgrade all devices together.** Every device that syncs an
   account on another WebDAV server must run this version or later: no earlier CraftCloud can sync with such a

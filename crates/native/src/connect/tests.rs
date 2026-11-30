@@ -11,7 +11,6 @@ use craftcloud_core::storage::probe::fake::{FakeDav, Flags};
 use craftcloud_core::sync::{ClientSettings, Storage};
 
 use super::{Connector, NO_SIGN_IN, NO_SUCH_SIGN_IN, Opener, Stores};
-use crate::experimental;
 use crate::fake_server::{Answer, FakeServer, Seen};
 use crate::secrets::{Credential, TokenStore};
 use crate::storage::probe::{Limits, load_check};
@@ -25,7 +24,7 @@ fn quick() -> Limits {
 
 /// A connector that keeps sign-ins in `dir` (never the keychain of the computer running the
 /// tests) and opens no browser; `opened` counts the addresses it was asked to open.
-fn connector(dir: &Path, experimental: bool) -> (Connector, Arc<AtomicUsize>) {
+fn connector(dir: &Path) -> (Connector, Arc<AtomicUsize>) {
     let folder = dir.to_path_buf();
     let stores: Stores = Arc::new(move |server| TokenStore::file_only(server, &folder));
     let opened = Arc::new(AtomicUsize::new(0));
@@ -34,7 +33,7 @@ fn connector(dir: &Path, experimental: bool) -> (Connector, Arc<AtomicUsize>) {
         count.fetch_add(1, Ordering::SeqCst);
         true
     });
-    let mut c = Connector::with(Some(dir), Arc::new(|| {}), experimental, stores, open);
+    let mut c = Connector::with(Some(dir), Arc::new(|| {}), stores, open);
     c.limits = quick();
     c.poll_every = Duration::from_millis(20);
     (c, opened)
@@ -80,7 +79,7 @@ fn a_webdav_sign_in_is_kept_checked_and_lists_the_folders() {
     dav.lock().unwrap().add_folder("Documents", None);
     dav.lock().unwrap().add_folder("Photos", None);
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     let address = format!("{}{BASE_PATH}/", server.url);
     c.ask(password(Storage::Webdav, &address), &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
@@ -112,7 +111,7 @@ fn the_check_says_download_only_or_not_possible() {
         let (server, dav) = scripted(flags);
         dav.lock().unwrap().add_folder("Documents", None);
         let dir = tempfile::tempdir().unwrap();
-        let (mut c, _) = connector(dir.path(), true);
+        let (mut c, _) = connector(dir.path());
         c.ask(password(Storage::Webdav, &format!("{}{BASE_PATH}/", server.url)), &ClientSettings::default(), "Laptop");
         let news = news_until(&mut c, ended);
         let folders = if mode == Mode::Refused { Vec::new() } else { vec!["Documents".to_owned()] };
@@ -132,7 +131,7 @@ fn the_check_says_download_only_or_not_possible() {
 #[test]
 fn a_password_is_never_sent_over_plain_http_to_another_computer() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     c.ask(password(Storage::Webdav, "http://cloud.example.org/dav/"), &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
     assert_eq!(
@@ -152,7 +151,7 @@ fn a_password_is_never_sent_over_plain_http_to_another_computer() {
 fn a_refused_password_is_said_and_nothing_is_kept() {
     let server = FakeServer::start(|_: &Seen| (401, String::new()));
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     let address = format!("{}/dav/", server.url);
     c.ask(password(Storage::Webdav, &address), &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
@@ -188,7 +187,7 @@ fn a_server_that_never_answers_never_holds_the_caller() {
         kept.len()
     });
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     for ask in [
         Ask::Detect { address: address.clone() },
         password(Storage::Webdav, &format!("{address}/dav/")),
@@ -215,7 +214,7 @@ fn a_nextcloud_signs_in_in_the_browser() {
     let (server, dav) = nextcloud(Flags { login_flow_ready_after: 3, ..Flags::default() });
     dav.lock().unwrap().add_folder("Documents", None);
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, opened) = connector(dir.path(), true);
+    let (mut c, opened) = connector(dir.path());
     c.ask(Ask::Detect { address: server.url.clone() }, &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
     let [News::Detected(Some(found))] = &news[..] else { panic!("{news:?}") };
@@ -244,7 +243,7 @@ fn a_nextcloud_signs_in_in_the_browser() {
 fn a_sign_in_that_was_cancelled_keeps_nothing() {
     let (server, _dav) = nextcloud(Flags { login_flow_ready_after: 4, ..Flags::default() });
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     c.ask(Ask::Browser { kind: Storage::Nextcloud, address: server.url.clone() }, &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, |n| !n.is_empty());
     assert!(matches!(&news[..], [News::Browser { .. }]), "{news:?}");
@@ -263,7 +262,7 @@ fn a_new_ask_gives_up_the_one_before() {
     let (slow, _dav) = nextcloud(Flags::default());
     let (server, _dav2) = scripted(Flags::default());
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     c.ask(Ask::Browser { kind: Storage::Nextcloud, address: slow.url.clone() }, &ClientSettings::default(), "Laptop");
     c.ask(password(Storage::Webdav, &format!("{}{BASE_PATH}/", server.url)), &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
@@ -276,7 +275,7 @@ fn a_new_ask_gives_up_the_one_before() {
 fn check_again_probes_instead_of_reading_the_saved_check() {
     let (server, dav) = scripted(Flags::default());
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     let address = format!("{}{BASE_PATH}/", server.url);
     c.ask(password(Storage::Webdav, &address), &ClientSettings::default(), "Laptop");
     news_until(&mut c, ended);
@@ -301,37 +300,13 @@ fn check_again_probes_instead_of_reading_the_saved_check() {
     assert_eq!(news_until(&mut c, ended), [News::Failed(Failure::Refused(NO_SIGN_IN.into()))]);
 }
 
-/// Without the opt-in nothing is sent and every ask answers the refusal, for every kind.
-#[test]
-fn nothing_runs_without_the_opt_in() {
-    let (server, _dav) = nextcloud(Flags::default());
-    let dir = tempfile::tempdir().unwrap();
-    let (mut c, opened) = connector(dir.path(), false);
-    for ask in [
-        Ask::Detect { address: server.url.clone() },
-        Ask::Browser { kind: Storage::Nextcloud, address: server.url.clone() },
-        password(Storage::Webdav, &format!("{}{BASE_PATH}/", server.url)),
-        password(Storage::Owncloud, &server.url),
-        password(Storage::Opencloud, &server.url),
-        Ask::Recheck,
-        Ask::Folders,
-    ] {
-        c.ask(ask, &ClientSettings::default(), "Laptop");
-        assert_eq!(c.poll(), [News::Failed(Failure::NotAllowed(experimental::REFUSED.into()))]);
-    }
-    std::thread::sleep(Duration::from_millis(100));
-    assert!(server.seen().is_empty(), "nothing was sent: {:?}", server.seen());
-    assert_eq!(opened.load(Ordering::SeqCst), 0);
-    assert!(saved(dir.path(), &server.url).is_none());
-}
-
 /// A sign-in a kind doesn't have (a password form for CraftCloud's own server, a browser sign-in
 /// for ownCloud or OpenCloud) is refused before anything is sent; the window never asks for one.
 #[test]
 fn a_sign_in_a_kind_does_not_have_is_refused() {
     let server = FakeServer::start(|_: &Seen| (500, String::new()));
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, opened) = connector(dir.path(), true);
+    let (mut c, opened) = connector(dir.path());
     for ask in [
         password(Storage::Oxicloud, &server.url),
         Ask::Browser { kind: Storage::Owncloud, address: server.url.clone() },
@@ -379,7 +354,7 @@ fn an_owncloud_is_detected_signed_in_with_an_app_password_and_checked() {
     let (server, dav) = owncloud();
     dav.lock().unwrap().add_folder("Documents", None);
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, opened) = connector(dir.path(), true);
+    let (mut c, opened) = connector(dir.path());
     c.ask(Ask::Detect { address: server.url.clone() }, &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
     let [News::Detected(Some(found))] = &news[..] else { panic!("{news:?}") };
@@ -417,7 +392,7 @@ fn an_opencloud_is_signed_in_with_an_app_token_and_is_download_only() {
     let (server, dav) = opencloud(Flags::default());
     dav.lock().unwrap().add_folder("Documents", None);
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, opened) = connector(dir.path(), true);
+    let (mut c, opened) = connector(dir.path());
     c.ask(Ask::Detect { address: server.url.clone() }, &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
     let [News::Detected(Some(found))] = &news[..] else { panic!("{news:?}") };
@@ -447,7 +422,7 @@ fn an_opencloud_is_signed_in_with_an_app_token_and_is_download_only() {
     // Measured as the real one is (`If-None-Match: *` ignored): the measured cause leads.
     let (server, _dav) = opencloud(Flags { ignores_if_none_match: true, ..Flags::default() });
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     c.ask(password(Storage::Opencloud, &server.url), &ClientSettings::default(), "Laptop");
     let news = news_until(&mut c, ended);
     assert!(matches!(news.last(), Some(News::Checked { mode: Mode::DownloadOnly, .. })), "{news:?}");
@@ -461,7 +436,7 @@ fn an_opencloud_is_signed_in_with_an_app_token_and_is_download_only() {
 fn a_refused_app_password_or_token_is_said_and_nothing_is_kept() {
     let server = FakeServer::start(|_: &Seen| (401, String::new()));
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     for (kind, word) in [(Storage::Owncloud, "app password"), (Storage::Opencloud, "app token")] {
         c.ask(password(kind, &server.url), &ClientSettings::default(), "Laptop");
         let news = news_until(&mut c, ended);
@@ -491,7 +466,7 @@ fn a_refused_app_password_or_token_is_said_and_nothing_is_kept() {
 fn the_sync_driver_is_made_from_the_saved_sign_in() {
     let (server, _dav) = scripted(Flags::default());
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     let address = format!("{}{BASE_PATH}/", server.url);
     let settings = ClientSettings { server: server.url.clone(), storage: Storage::Webdav, dav_url: address.clone(), ..ClientSettings::default() };
     assert_eq!(c.driver(&settings, "Laptop")().err(), Some(NO_SIGN_IN.to_owned()), "not signed in yet");
@@ -509,7 +484,7 @@ fn the_sync_driver_is_made_from_the_saved_sign_in() {
 fn detection_names_only_a_server_it_knows() {
     let (server, _dav) = scripted(Flags::default());
     let dir = tempfile::tempdir().unwrap();
-    let (mut c, _) = connector(dir.path(), true);
+    let (mut c, _) = connector(dir.path());
     c.ask(Ask::Detect { address: server.url.clone() }, &ClientSettings::default(), "Laptop");
     assert_eq!(news_until(&mut c, ended), [News::Detected(None)]);
     c.ask(Ask::Detect { address: "ftp://cloud.example.org".into() }, &ClientSettings::default(), "Laptop");

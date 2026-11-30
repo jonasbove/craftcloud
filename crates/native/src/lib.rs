@@ -5,7 +5,6 @@
 
 pub mod connect;
 pub mod control;
-pub mod experimental;
 // The scripted HTTP server of the tests (this crate's, and the apps' through the `test-support`
 // feature, which only their [dev-dependencies] turn on). A test harness: a port it can't bind is
 // a failed test, so it may panic where it can't go on; no normal build compiles it.

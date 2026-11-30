@@ -10,7 +10,6 @@ use craftcloud_core::names::{self, Platform};
 use craftcloud_core::storage::probe::{Base, PROPFIND_BODY};
 use craftcloud_core::sync::{Storage, SyncPlan};
 use craftcloud_native::control::{self, LinkHandoff, Request, SendError, Status};
-use craftcloud_native::experimental;
 use craftcloud_native::http::execute;
 use craftcloud_native::open::{self, OpenError};
 use craftcloud_native::secrets::Credential;
@@ -39,7 +38,7 @@ pub const APP_PASSWORD_VAR: &str = "CRAFTCLOUD_APP_PASSWORD";
 /// or an app password with `--user`); with `--kind owncloud`, an app password made on the server
 /// (`--user`); with `--kind opencloud`, an app token the person made in OpenCloud's web UI
 /// (`--user`); with `--kind webdav`, another WebDAV server with an app password. Without `--kind`,
-/// and with the opt-in, a server that says it is Nextcloud, ownCloud or OpenCloud (`status.php`)
+/// a server that says it is Nextcloud, ownCloud or OpenCloud (`status.php`)
 /// is signed in to as one; detection only suggests the kind, the check on connect measures what
 /// it allows (docs/WEBDAV-STORAGE.md § 2, § 11).
 pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option<&str>, user: Option<&str>) -> Result<()> {
@@ -50,7 +49,6 @@ pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option
         }
     };
     if kind == Storage::Oxicloud
-        && experimental::experimental_webdav()
         && let Some(given) = server
         && let Ok(origin) = ServerUrl::parse(given)
         && let Some((found, detected)) = craftcloud_native::connect::detect_kind(origin.as_str())
@@ -62,8 +60,6 @@ pub fn login(ctx: &mut Ctx, server: Option<&str>, no_browser: bool, kind: Option
     }
     match kind {
         Storage::Oxicloud => {}
-        // Only with the opt-in (docs/WEBDAV-STORAGE.md § 16), and only a kind with a driver.
-        _ if !experimental::experimental_webdav() => return Err(CliError::usage(experimental::REFUSED)),
         Storage::Webdav => return login_webdav(ctx, server, user),
         Storage::Nextcloud => return login_nextcloud(ctx, server, user, no_browser),
         Storage::Owncloud => return login_owncloud(ctx, server, user),

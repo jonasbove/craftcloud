@@ -53,14 +53,13 @@ To hand one in instead (made in the server's settings), set `CRAFTCLOUD_TEST_APP
 
 ## Run the suites
 
-Each run needs the opt-in (`CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`; without it a run naming another kind fails
-at once, by design), the kind, the server's origin, the user and the password; a plain WebDAV server also
+Each run needs the kind, the server's origin, the user and the password; a plain WebDAV server also
 needs the mode it must get (`CRAFTCLOUD_TEST_MODE`), since that depends on the server. The suite asserts the
 mode on every pass: a server that got better or worse is a failure, not a skip. The two-way tests run where
 two-way sync is expected, the download-only tests (§ 9) where download only is.
 
 ```sh
-export CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 CRAFTCLOUD_HTTP_IDLE_SECS=5
+export CRAFTCLOUD_HTTP_IDLE_SECS=5
 
 # Nextcloud (about 4 uploads a second: the 300-file test takes a while)
 CRAFTCLOUD_TEST_KIND=nextcloud CRAFTCLOUD_TEST_SERVER=http://127.0.0.1:8111 \
@@ -110,7 +109,7 @@ stays, as it would for a person.
 The `other-servers` job of `.github/workflows/ci.yml` runs both suites against each service above, one matrix
 entry per service: it starts only that service from this compose file with a random password made in the job,
 waits for the test account's WebDAV folder to list, and runs `cli_live` and `live` with the variables above
-(`CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` for that job only). It runs on pull requests and pushes that touch the sync,
+(it still sets the old `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, which nothing reads since 0.3.0). It runs on pull requests and pushes that touch the sync,
 the storage drivers, the live tests, this folder or the workflow, every night, and by hand
 (`gh workflow run ci.yml`). A change to a service here (a new image digest, another port) is tried by that job on
 its own pull request; a new service needs a matrix entry there.

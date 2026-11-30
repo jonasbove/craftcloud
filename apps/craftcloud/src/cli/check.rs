@@ -3,7 +3,7 @@
 //!
 //! On OxiCloud, CraftCloud's own server, no probe runs (§ 16, Q3): its capabilities are known and
 //! checked by the live tests, so the command prints them and says they are known, not measured.
-//! On another WebDAV server (with the opt-in) it runs the check on connect (§ 7.5) afresh,
+//! On another WebDAV server it runs the check on connect (§ 7.5) afresh,
 //! saves it for the sync, and prints every step and the mode. The wording is one table in
 //! `craftcloud_core::storage::probe::checks`, which the desktop's "What was checked" reuses.
 

@@ -77,8 +77,8 @@ Texts that § 10 and § 11 don't give, written for these frames:
 - **OpenCloud's sign-in in the docs.** § 10's table still gives OIDC "to verify" for OpenCloud, and
   § 5 writes the page as "App tokens"; the frames follow the decision that it is an app token made
   under Account › App Tokens.
-- **The link only shows behind `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`** until 0.3.0 (§ 16); the frames
-  show the screens with it on.
+- **The link showed only behind `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`** until 0.3.0 lifted it (§ 16); the
+  frames show the screens as they are now.
 - **The WebDAV form shows no error state** (an `http://` address that isn't this computer, a wrong
   password). Those come with the build.
 

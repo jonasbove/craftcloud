@@ -9,7 +9,7 @@
 //!
 //! That is CraftCloud's own server (OxiCloud), the suite CI's `live` job runs; on a fresh server it
 //! creates the owner with those details first. With `CRAFTCLOUD_TEST_KIND=nextcloud|owncloud|opencloud|webdav`
-//! and `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` the same tests run against another kind of server through
+//! the same tests run against another kind of server through
 //! the generic WebDAV driver ([`kind`] says the variables; `tests/other-servers/README.md` how to
 //! start one). Every pass asserts the sync mode the server is expected to get (docs/WEBDAV-STORAGE.md
 //! § 5, § 16): a server that got better or worse is a failure, not a skip. The two-way tests run
@@ -716,26 +716,20 @@ fn names_in(dir: &Path) -> Vec<String> {
     v
 }
 
-/// The kind in `CRAFTCLOUD_TEST_KIND` must be one of the five, and any but CraftCloud's own needs
-/// the opt-in: a run that names what it can't do fails, never passes without running (no server
-/// needed for this one).
+/// The kind in `CRAFTCLOUD_TEST_KIND` must be one of the five, each with nothing else to set: a
+/// run that names what it can't do fails, never passes without running (no server needed for
+/// this one).
 #[test]
 fn the_kind_is_checked_before_anything_runs() {
-    use std::ffi::OsStr;
-    assert_eq!(kind::kind_from(None, None), Ok(Kind::Oxicloud));
-    assert_eq!(kind::kind_from(Some(""), None), Ok(Kind::Oxicloud));
-    assert_eq!(kind::kind_from(Some("oxicloud"), None), Ok(Kind::Oxicloud));
-    assert_eq!(kind::kind_from(Some(" NextCloud "), Some(OsStr::new("1"))), Ok(Kind::Nextcloud));
+    assert_eq!(kind::kind_from(None), Ok(Kind::Oxicloud));
+    assert_eq!(kind::kind_from(Some("")), Ok(Kind::Oxicloud));
+    assert_eq!(kind::kind_from(Some("oxicloud")), Ok(Kind::Oxicloud));
+    assert_eq!(kind::kind_from(Some(" NextCloud ")), Ok(Kind::Nextcloud));
     for other in ["nextcloud", "owncloud", "opencloud", "webdav"] {
-        let kind = Kind::parse(other).unwrap();
-        assert_eq!(kind::kind_from(Some(other), Some(OsStr::new("1"))), Ok(kind));
-        for off in [None, Some("0"), Some("true"), Some("yes"), Some("01")] {
-            let refused = kind::kind_from(Some(other), off.map(OsStr::new));
-            assert!(refused.as_ref().is_err_and(|e| e.contains(kind::NEEDS_OPT_IN)), "{other} with {off:?}: {refused:?}");
-        }
+        assert_eq!(kind::kind_from(Some(other)), Ok(Kind::parse(other).unwrap()));
     }
     for unknown in ["dropbox", "oxi cloud", "WebDAV server", "sabre"] {
-        assert!(kind::kind_from(Some(unknown), Some(OsStr::new("1"))).is_err_and(|e| e.contains("unknown kind")), "{unknown}");
+        assert!(kind::kind_from(Some(unknown)).is_err_and(|e| e.contains("unknown kind")), "{unknown}");
         assert_eq!(Kind::parse(unknown), None);
     }
     for kind in Kind::ALL {

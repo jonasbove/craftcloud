@@ -12,8 +12,7 @@ use crate::storage::{Capabilities, Guard, Mode, Versions, mode_for};
 use crate::sync::Storage;
 
 /// The kinds of server the picker offers, in its order (frame `v2-desktop-connect-kind`): every
-/// kind this build syncs with (`craftcloud_native::experimental::allowed`), so the picker never
-/// offers a kind the sync would refuse.
+/// kind this build syncs with, so the picker never offers a kind the sync would refuse.
 pub const KINDS: [Storage; 5] = [Storage::Oxicloud, Storage::Nextcloud, Storage::Owncloud, Storage::Opencloud, Storage::Webdav];
 
 /// A kind of server as the picker and the sheets name it.
@@ -135,7 +134,8 @@ pub enum Failure {
     Unreachable(String),
     /// It answers, but not like this kind of server.
     NotThisKind(String),
-    /// This build doesn't sync with this kind of server (yet, or without the opt-in).
+    /// A sign-in this kind of server doesn't have (a password form for CraftCloud's own server,
+    /// a browser sign-in for ownCloud or OpenCloud).
     NotAllowed(String),
     /// Anything else, in words.
     Other(String),

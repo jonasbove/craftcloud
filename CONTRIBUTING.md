@@ -64,7 +64,7 @@ clients sync a fresh folder pass by pass and check each other, and it ends with 
 A change to the storage trait, the generic WebDAV driver or the check on connect also runs the live tests
 against the other kinds of server, one at a time: `tests/other-servers/compose.yaml` starts Nextcloud, ownCloud,
 OpenCloud, `rclone serve webdav` and Apache `mod_dav` (images pinned by digest, loopback only), and the same
-`live` and `cli_live` suites run against each with `CRAFTCLOUD_TEST_KIND` and `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`.
+`live` and `cli_live` suites run against each with `CRAFTCLOUD_TEST_KIND`.
 [Its README](tests/other-servers/README.md) has the commands per server and what each is expected to get.
 CI's `other-servers` job does the same on a pull request that touches the sync, the storage drivers or those tests.
 
