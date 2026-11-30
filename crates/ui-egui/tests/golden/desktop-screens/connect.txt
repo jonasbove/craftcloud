@@ -38,6 +38,7 @@ TextInput | SERVER ADDRESS | https://cloud.example.org | 184,260 592x34
 TextRun |  | https://cloud.example.org | 194,268 170x17
 Label |  | Include http:// or https://. Your admin has it, or the web app's home page. | 184,302 415x15
 TextRun |  | Include http:// or https://. Your admin has it, or the web app's home page. | 184,302 414x15
+Link | Another kind of server |  | 184,341 132x19
 GenericContainer |  |  | 
 Button | Quit |  | 184,467 34x24
 GenericContainer |  |  | 

@@ -1,6 +1,6 @@
 //! Other kinds of server in the window (docs/WEBDAV-STORAGE.md § 11): every new state, drawn and
-//! clicked through a host that records what was asked of it; that nothing of it shows without the
-//! opt-in; and the scenes the shots render beside the design frames.
+//! clicked through a host that records what was asked of it; the screens 0.2.0 had, compared with
+//! what they were; and the scenes the shots render beside the design frames.
 
 use craftcloud_core::connect::{Account, Ask, Event, Failure, Flow, Found, News};
 use craftcloud_core::http::HttpResponse;
@@ -168,9 +168,9 @@ fn checked_events(kind: Storage, mode: Mode) -> Vec<Event> {
     events
 }
 
-/// A client with other kinds of server switched on, at the stage these events lead to.
+/// A client at the stage these events lead to.
 fn at(events: Vec<Event>) -> App {
-    let mut app = DesktopApp::new(&egui::Context::default(), FakeDesktop::with_others(), ClientSettings::default(), None);
+    let mut app = DesktopApp::new(&egui::Context::default(), FakeDesktop::default(), ClientSettings::default(), None);
     app.form.server = SERVER.into();
     app.typed = craftcloud_core::ServerUrl::parse(SERVER).ok();
     app.flow = flow(events);
@@ -349,7 +349,7 @@ fn every_new_screen_draws() {
     }
 }
 
-// --- Without the opt-in ---------------------------------------------------------------------------
+// --- The screens 0.2.0 had ------------------------------------------------------------------------
 
 /// What a screen is to a person and a screen reader: every widget's role, words, value, place
 /// and size, in order.
@@ -364,21 +364,18 @@ fn dump(h: &H) -> String {
     out
 }
 
-/// Without `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` the window is what it was: every screen 0.2.0 has
-/// is drawn with the opt-in off and compared, widget by widget (role, words, place, size), with
-/// what the code before this change drew (`tests/golden/desktop-screens/`, written from the
-/// branch this builds on, 878330a, with the same harness and dump). A change to an existing
-/// screen made on purpose rewrites them:
+/// Every screen 0.2.0 has is drawn and compared, widget by widget (role, words, place, size), with
+/// what it drew last (`tests/golden/desktop-screens/`, rewritten when the Connect sheet gained
+/// "Another kind of server" and Settings its Server panel, as other kinds of server came on
+/// without an opt-in). A change to an existing screen made on purpose rewrites them:
 /// `CRAFTCLOUD_BLESS=1 cargo test -p craftcloud-ui-egui existing_screens`.
 #[test]
-fn the_existing_screens_are_unchanged_without_the_opt_in() {
+fn the_existing_screens_are_unchanged() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/desktop-screens");
     let bless = std::env::var_os("CRAFTCLOUD_BLESS").is_some();
     let mut differ = Vec::new();
     for (name, make) in super::shots::scenes() {
-        let app = make();
-        assert!(!app.host.others, "the scenes of 0.2.0 run without the opt-in");
-        let h = harness_at(app, egui::vec2(960.0, 640.0), 4);
+        let h = harness_at(make(), egui::vec2(960.0, 640.0), 4);
         let now = dump(&h);
         let path = dir.join(format!("{name}.txt"));
         if bless {
@@ -398,65 +395,10 @@ fn the_existing_screens_are_unchanged_without_the_opt_in() {
         }
         assert!(h.state().host.asks.is_empty() && h.state().host.cancelled == 0, "{name}: nothing is asked of the host");
     }
-    assert!(differ.is_empty(), "screens changed without the opt-in:\n{}", differ.join("\n"));
+    assert!(differ.is_empty(), "screens changed:\n{}", differ.join("\n"));
 }
 
-/// Without the opt-in an address that isn't CraftCloud's is told so, as before: nothing looks
-/// what else it is, no link offers another kind, and Settings has no Server panel.
-#[test]
-fn nothing_new_shows_and_nothing_is_asked_without_the_opt_in() {
-    let mut app = DesktopApp::new(&egui::Context::default(), FakeDesktop::default(), ClientSettings::default(), None);
-    app.screen = Screen::Connect(crate::connect::ConnectScreen::new(SERVER));
-    let mut h = harness(app);
-    assert!(h.query_by_label("Another kind of server").is_none());
-    h.get_by_label("Continue").click();
-    h.run();
-    // A Nextcloud answers 404 there.
-    h.state_mut().host.net.answer("/craftcloud/config.json", Ok(HttpResponse::new(404, b"Not found".to_vec())));
-    h.run();
-    h.get_by_label("That address answers, but it isn't a CraftCloud server.");
-    assert!(h.query_by_label("Another kind of server").is_none());
-    assert!(h.state().host.asks.is_empty(), "detection never runs: {:?}", h.state().host.asks);
-    assert!(matches!(h.state().screen, Screen::Connect(_)));
-
-    // Signed in to CraftCloud: Settings as 0.2.0 has it.
-    let mut app = DesktopApp::new(
-        &egui::Context::default(),
-        FakeDesktop::default(),
-        ClientSettings { server: SERVER.into(), local_folder: "/home/john/CraftCloud".into(), ..ClientSettings::default() },
-        Some(craftcloud_core::api::auth::Tokens { access_token: "a".into(), refresh_token: "r".into() }),
-    );
-    app.overlay = Some(Overlay::Settings);
-    let h = harness(app);
-    h.get_by_label(HOST);
-    for new in ["What was checked", "Check again", "Open in the browser", "DOWNLOAD ONLY"] {
-        assert!(h.query_by_label(new).is_none(), "{new}");
-    }
-    assert!(h.state().host.asks.is_empty());
-}
-
-/// Settings naming another kind of server on a build without the opt-in: the host refuses it
-/// (`DesktopApp::refuse`), and the window says so on the Connect sheet, with nothing new around it.
-#[test]
-fn a_settings_file_naming_another_kind_shows_the_refusal_without_the_opt_in() {
-    const REFUSED: &str = "This build syncs only with a CraftCloud server; set CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 to try other servers";
-    let settings = ClientSettings {
-        server: SERVER.into(),
-        storage: Storage::Nextcloud,
-        local_folder: "/home/john/CraftCloud".into(),
-        ..ClientSettings::default()
-    };
-    let mut app = DesktopApp::waiting_for_keychain(&egui::Context::default(), FakeDesktop::default(), settings);
-    app.refuse(REFUSED.into());
-    let h = harness(app);
-    h.get_by_label(REFUSED);
-    h.get_by_label("Connect to CraftCloud");
-    assert!(h.query_by_label("Another kind of server").is_none());
-    let host = &h.state().host;
-    assert!(host.asks.is_empty() && host.started_other.is_empty(), "nothing syncs, nothing is asked");
-}
-
-// --- With the opt-in ------------------------------------------------------------------------------
+// --- Other kinds of server ------------------------------------------------------------------------
 
 /// The whole way for a Nextcloud: the address isn't CraftCloud's, the client looks what it is and
 /// says so, the way on is the browser, then the check with its steps, then the folders; the sync
@@ -925,13 +867,13 @@ fn settings_server_under_download_only_says_so() {
     h.get_by_label_contains("This server overwrote a file it was asked to leave alone, so CraftCloud won't upload to it");
 }
 
-/// On CraftCloud's own server with the opt-in on, the panel says what is known (nothing is
+/// On CraftCloud's own server the panel says what is known (nothing is
 /// measured there), and offers no "Check again".
 #[test]
 fn settings_server_on_craftclouds_own_server() {
     let mut app = DesktopApp::new(
         &egui::Context::default(),
-        FakeDesktop::with_others(),
+        FakeDesktop::default(),
         ClientSettings { server: SERVER.into(), local_folder: "/home/john/CraftCloud".into(), ..ClientSettings::default() },
         Some(craftcloud_core::api::auth::Tokens { access_token: "a".into(), refresh_token: "r".into() }),
     );
@@ -979,7 +921,7 @@ fn a_saved_sign_in_to_another_kind_starts_syncing_or_is_checked_first() {
         local_folder: folder.into(),
         ..ClientSettings::default()
     };
-    let host = || FakeDesktop::with_others();
+    let host = || FakeDesktop::default();
     let mut app = DesktopApp::waiting_for_keychain(&egui::Context::default(), host(), saved("/home/john/CraftCloud"));
     app.keychain_answered_other(Some("john".into()));
     assert!(app.screen == Screen::Main(Tab::Activity));
@@ -1099,7 +1041,7 @@ fn a_failed_check_of_a_saved_sign_in_keeps_it() {
         dav_url: account(Storage::Nextcloud).dav_url,
         ..ClientSettings::default()
     };
-    let mut app = DesktopApp::waiting_for_keychain(&egui::Context::default(), FakeDesktop::with_others(), saved);
+    let mut app = DesktopApp::waiting_for_keychain(&egui::Context::default(), FakeDesktop::default(), saved);
     app.keychain_answered_other(Some("john".into()));
     assert_eq!(app.host.asks, [Ask::Recheck]);
     let mut h = harness(app);

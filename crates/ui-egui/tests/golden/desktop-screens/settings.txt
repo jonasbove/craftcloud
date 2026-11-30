@@ -115,20 +115,34 @@ GenericContainer |  |  |
 GenericContainer |  |  | 
 Label |  | ACCOUNT | 79,153 382x14
 GenericContainer |  |  | 
-Label |  | cloud.example.org | 167,190 122x17
-TextRun |  | cloud.example.org | 167,190 122x17
+Label |  | john | 167,190 28x17
+TextRun |  | john | 167,190 28x17
+Label |  | THIS DEVICE | 79,227 382x14
 GenericContainer |  |  | 
-Label |  | john | 167,230 28x17
-TextRun |  | john | 167,230 28x17
-Label |  | THIS DEVICE | 79,267 382x14
+TextInput | THIS DEVICE | Studio | 79,249 382x34
+TextRun |  | Studio | 89,257 41x17
+Label |  | Names the conflict copies made on this computer. | 79,291 382x15
+TextRun |  | Names the conflict copies made on this computer. | 79,291 283x15
+Button | SIGN OUT |  | 79,322 382x34
+Label |  | Signing out keeps your files in the local folder. | 79,366 382x15
+TextRun |  | Signing out keeps your files in the local folder. | 79,366 260x15
 GenericContainer |  |  | 
-TextInput | THIS DEVICE | Studio | 79,289 382x34
-TextRun |  | Studio | 89,297 41x17
-Label |  | Names the conflict copies made on this computer. | 79,331 382x15
-TextRun |  | Names the conflict copies made on this computer. | 79,331 283x15
-Button | SIGN OUT |  | 79,362 382x34
-Label |  | Signing out keeps your files in the local folder. | 79,406 382x15
-TextRun |  | Signing out keeps your files in the local folder. | 79,406 260x15
+Label |  | SERVER | 79,427 382x14
+GenericContainer |  |  | 
+Label |  | CraftCloud | 187,458 72x17
+TextRun |  | CraftCloud | 187,458 72x17
+GenericContainer |  |  | 
+Label |  | https://cloud.example.org | 187,486 170x17
+TextRun |  | https://cloud.example.org | 187,486 170x17
+GenericContainer |  |  | 
+Label |  | Two-way | 187,514 61x17
+TextRun |  | Two-way | 187,514 61x17
+GenericContainer |  |  | 
+Label |  | Not needed: known for CraftCloud | 187,542 227x17
+TextRun |  | Not needed: known for CraftCloud | 187,542 227x17
+GenericContainer |  |  | 
+Button | What was checked |  | 79,575 115x24
+Button | Open in the browser |  | 202,575 142x24
 GenericContainer |  |  | 
 GenericContainer |  |  | 
 Label |  | ON THIS COMPUTER | 499,153 382x14

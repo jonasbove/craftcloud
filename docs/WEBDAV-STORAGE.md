@@ -1,8 +1,8 @@
 # Any WebDAV server as the storage: design
 
-Status: **design, decisions taken** (milestone M9, planned for 0.3.0, on `main` behind an opt-in until the
-release; section 16). Today the desktop client and the `craftcloud` command line sync only with CraftCloud's own
-server (OxiCloud).
+Status: **design, decisions taken, built** (milestone M9, for 0.3.0; on `main`, behind an opt-in until it was
+lifted on 2026-11-30, section 16). Before it the desktop client and the `craftcloud` command line synced only with
+CraftCloud's own server (OxiCloud).
 This document says how they can sync with other WebDAV servers (Nextcloud, ownCloud, OpenCloud, a NAS …) without
 ever making the sync less safe. Which mode each server gets is measured, not promised: OpenCloud and
 `rclone serve webdav`, for example, get download only (section 16).
@@ -426,9 +426,10 @@ As built (pull request 3, `crates/core/src/storage/probe.rs` and `crates/native/
 As built (pull request 4a, the first of two under § 14's row 4; `crates/native/src/storage/webdav.rs`,
 `crates/native/src/experimental.rs`, `secrets.rs`, `session.rs`, `apps/craftcloud/src/cli/webdav.rs`):
 
-- **The opt-in** is `craftcloud_native::experimental::experimental_webdav()`, true only when
-  `CRAFTCLOUD_EXPERIMENTAL_WEBDAV` is exactly `1`; `experimental::allowed(settings, experimental)` is the one decision
-  (pure, so it is tested without the process's environment), asked by the command line before every command but
+- **The opt-in** (lifted for 0.3.0, § 16: `experimental.rs` and every branch below for "not opted in" are gone)
+  was `craftcloud_native::experimental::experimental_webdav()`, true only when
+  `CRAFTCLOUD_EXPERIMENTAL_WEBDAV` was exactly `1`; `experimental::allowed(settings, experimental)` was the one decision
+  (pure, so it was tested without the process's environment), asked by the command line before every command but
   `logout` and `apps`, by the daemon and by the desktop client. Without it a settings file naming another kind is
   refused with the message of § 16 (exit code 1, kind `error`; the desktop's window opens on the Connect sheet with
   it); `--kind` and `--user` are hidden from `--help` and `--kind webdav` is a usage error. With it, `nextcloud`,
@@ -568,7 +569,7 @@ As built (pull request 5, § 14's row 5; `crates/native/tests/live.rs`, `crates/
   closure returns an error when the check on connect gives another mode, and every `sync` pass asserts
   `SyncProgress.mode`. The two-way tests run where two-way is expected and say why they don't otherwise; the
   download-only suite (§ 9) the other way round; `the_server_gets_the_mode_expected` always runs. A kind the run
-  can't do (an unknown word, or another kind without `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`) fails at once in every
+  can't do (an unknown word) fails at once in every
   test, never passes without running; `the_kind_is_checked_before_anything_runs` checks that decision in the
   gate, without a server.
 - **Sign-in as a person would.** Nextcloud: `GET /ocs/v2.php/core/getapppassword` with the account's basic auth
@@ -652,7 +653,7 @@ and `profile/nextcloud.rs`, `crates/native/src/storage/{webdav,probe}.rs`, `apps
   a guard on the old tag (a trash, a move) doesn't hold. Nothing in the engine, `reconcile` or the saved state's
   shape changed: the tag lives in the state's existing `etag` string (0.2.0 reads the file as before, § 12), the
   generic profile and OxiCloud's driver keep bare ETags (a test pins the generic driver's), and the golden logs
-  are identical. A state saved for a Nextcloud by an earlier build of this opt-in holds bare ETags for files it
+  are identical. A state saved for a Nextcloud by an earlier test build holds bare ETags for files it
   uploaded with a checksum: those come down once more (same bytes), then settle.
 - **A version restore is a guarded write, on every server.** A profile only names where a version's bytes are
   read (`version_download`, a `GET`); the driver (`WebDav::restore_server_version`) reads the file's version tag,
@@ -675,8 +676,8 @@ and `profile/nextcloud.rs`, `crates/native/src/storage/{webdav,probe}.rs`, `apps
   browser opens the server's page, the client polls (404 until done, every second, twenty minutes at most) and
   stores the login name and the app password made for this device, listed on the server under the client's
   `User-Agent` ("CraftCloud on <host>"). With `--user NAME` an app password made in Settings › Security is taken
-  instead (from `CRAFTCLOUD_APP_PASSWORD` or a prompt), which is what the live suites use. Without `--kind`, and
-  with the opt-in, a server whose `status.php` says Nextcloud is signed in to as one (detection suggests the kind;
+  instead (from `CRAFTCLOUD_APP_PASSWORD` or a prompt), which is what the live suites use. Without `--kind`, a
+  server whose `status.php` says Nextcloud is signed in to as one (detection suggests the kind;
   the check on connect still measures everything). `logout` deletes the app password on the server
   (`DELETE /ocs/v2.php/core/apppassword`) and then forgets it. The desktop client still refuses every other kind of
   server until row 10.
@@ -736,7 +737,7 @@ measured against ownCloud 10.15.3 on 2026-11-18, the answers recorded in `crates
   `craftcloud login <server> --kind owncloud --user NAME` (the password from `CRAFTCLOUD_APP_PASSWORD` or a prompt,
   never an argument; without `--user` the command says where to make one). ownCloud 10 has no browser sign-in a
   third-party client can use without an admin (§ 10: OAuth2 is an admin's app, a bonus for later). Without
-  `--kind`, and with the opt-in, a server whose `status.php` says ownCloud is signed in to as one. `logout` forgets
+  `--kind`, a server whose `status.php` says ownCloud is signed in to as one. `logout` forgets
   the password and says where to revoke it (ownCloud 10 has no call to end an app password from the client).
 - **The checksum check (Q13)** is pull request 6's, behind the profile's "verify writes by checksum": every `PUT`
   carries `OC-Checksum: SHA1`, which ownCloud verifies, and the read-back must list it. Measured on 10.15.3: three
@@ -954,7 +955,7 @@ local side:
   gives it. Admin-only parts (recounting storage use) are OxiCloud only.
 
 As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates/native/src/connect.rs`,
-`crates/ui-egui/src/desktop/servers.rs`), all behind the opt-in (§ 16):
+`crates/ui-egui/src/desktop/servers.rs`), behind the opt-in until 0.3.0 lifted it (§ 16):
 
 - **The steps are a state machine in core** (`connect::Flow`: the address, what was found, the picker, a form, the
   server's browser sign-in, the check, its two panels, the folders), with no I/O; the window draws its stage and
@@ -963,11 +964,12 @@ As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates
   window's thread; Cancel and every new ask move a job number on, and a job given up keeps no sign-in (one it was
   writing at that moment is removed again) and its news is dropped.
 - **Detection only on a miss.** The Connect sheet asks for CraftCloud's `/craftcloud/config.json` exactly as
-  before; only when that answers as no CraftCloud server, and only with the opt-in, does the client ask what
+  before; only when that answers as no CraftCloud server does the client ask what
   answers (`status.php`, which names Nextcloud, ownCloud and OpenCloud: `native::connect::detect_kind`, which
   `craftcloud login` uses too). CraftCloud's own server gets no probe (Q3) and its sign-in, sync and
-  settings are unchanged; without the opt-in no screen differs, widget by widget, from the build before
-  (`tests/golden/desktop-screens/`).
+  settings are unchanged. The screens 0.2.0 had are compared, widget by widget, with their golden dumps
+  (`tests/golden/desktop-screens/`), rewritten when the opt-in was lifted: the Connect sheet gained the "Another
+  kind of server" link and Settings the Server panel.
 - **The picker offers the kinds this build syncs with:** CraftCloud, Nextcloud, ownCloud, OpenCloud and "Other
   WebDAV server" (frame `v2-desktop-connect-kind`).
 - **Sign-in per kind:** CraftCloud the device flow as before; Nextcloud Login Flow v2 in the browser (the client
@@ -987,7 +989,7 @@ As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates
   sign-in, so nothing of that server stays behind the Connect sheet. A sign-in saved before (`craftcloud login`)
   is checked the same way, but a failed check of it leaves it in the keychain and on the server (the computer may
   only be offline); only "Use another server" forgets it.
-- **Settings › Server** (with the opt-in): kind with version, the address (said once: Account then shows only the
+- **Settings › Server**: kind with version, the address (said once: Account then shows only the
   user and the device), the mode (Two-way, or the amber Download only / red Not possible badge with the reason),
   the last check (in this computer's time zone), What was checked, Check again and Open in the
   browser. On CraftCloud's own server it shows the known capabilities, and no Check again.
@@ -1041,7 +1043,7 @@ As built (pull request 10, § 14's row 10; `crates/core/src/connect.rs`, `crates
 | `crates/native` probe | Scripted servers that misbehave: answers 2xx to a stale `If-Match` → download only; ignores `If-None-Match` → download only; times out mid-probe → refused, and the probe folder is swept next time; no ETags → refused | `cargo xtask ci` |
 | `crates/native` engine | Today's engine tests run once per driver; a runtime guard failure stops two-way sync | `cargo xtask ci` |
 | `crates/native` golden logs | `crates/native/src/sync/golden_tests.rs` runs whole cycles of 15 scenarios against a small scripted OxiCloud (`fake_server`) and compares, line by line, every request (method, path, the guard headers, `Destination`, `Depth`, `Range`, the bearer token, the body or its hash), the activity lines, the sync state, the saved `state.json` and the final local folder and cloud with the logs in `crates/native/src/sync/golden/` (recorded before pull request 1, #97; `CRAFTCLOUD_BLESS=1` records them again, only for a change meant to alter what goes over the wire). On every log it checks that every `PUT` carries `If-Match` or `If-None-Match: *`, every `MOVE` and `COPY` `Overwrite: F`, and a WebDAV `DELETE` only inside `.craftcloud/` | `cargo xtask ci` |
-| Live | `crates/native/tests/live.rs` with `CRAFTCLOUD_TEST_KIND` (`oxicloud` default, `nextcloud`, `owncloud`, `opencloud`, `webdav`; every kind but the first only with `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`): the same tests, the cloud side (trash, versions, ids, cleanup) per kind behind the trait; per-server deadlines (Nextcloud is slower); the mode asserted on every pass; the two-way tests where two-way sync is expected, the download-only suite (section 9) where download only is | By hand (`tests/other-servers/README.md`), and in CI (below) |
+| Live | `crates/native/tests/live.rs` with `CRAFTCLOUD_TEST_KIND` (`oxicloud` default, `nextcloud`, `owncloud`, `opencloud`, `webdav`): the same tests, the cloud side (trash, versions, ids, cleanup) per kind behind the trait; per-server deadlines (Nextcloud is slower); the mode asserted on every pass; the two-way tests where two-way sync is expected, the download-only suite (section 9) where download only is | By hand (`tests/other-servers/README.md`), and in CI (below) |
 | CLI live | `apps/craftcloud/tests/cli_live.rs` for `login --kind webdav`, `server check`, the file, trash and version commands, and the `unsupported` answers | Same |
 | Windows | The 0.2.0 Windows checks once, against Nextcloud | By hand, before the release |
 
@@ -1083,8 +1085,9 @@ As built (pull request 9, § 14's row 9; `.github/workflows/ci.yml`):
   plus the code every request to these servers goes through. When the files can't be read it runs.
 - **Nightly** (03:17 UTC) the workflow runs `other-servers` only; the other jobs skip a scheduled run and are
   otherwise as they were. By hand (`gh workflow run ci.yml`) everything runs.
-- **The opt-in** (`CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, § 16) is in that job's environment and nowhere else in
-  the workflows.
+- **The old opt-in** (`CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, § 16) is still set in that job's environment and
+  nowhere else in the workflows; nothing reads it since 0.3.0 lifted it, and taking it out is a CI change of its
+  own.
 - **Until the profiles land** (rows 6 to 8) every entry runs the generic driver, as pull request 5's suite
   does. The matrix needs no change when they land: the entries name the kinds already, and the suite picks what
   it checks by kind.
@@ -1126,8 +1129,8 @@ As built (pull request 9, § 14's row 9; `.github/workflows/ci.yml`):
 ## 14. Order of work
 
 Small pull requests into `main`, each shippable, each leaving OxiCloud exactly as it was (its engine tests and the
-live job green). From pull request 4 on, everything new is behind `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` (section 16)
-until the 0.3.0 release pull request. Sizes are rough lines changed.
+live job green). From pull request 4 on, everything new was behind `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` (section 16)
+until it was lifted for 0.3.0. Sizes are rough lines changed.
 
 | # | Pull request | What | Size |
 |---|---|---|---|
@@ -1145,8 +1148,8 @@ until the 0.3.0 release pull request. Sizes are rough lines changed.
 
 Pull requests 1 to 3 change nothing a person sees, with one exception: pull request 3 adds the informational
 `craftcloud server check`, which on OxiCloud reports the known capabilities and writes nothing. 4 to 9 add server
-types reachable from the command line, and 10 from the desktop, both only with the opt-in. The 0.3.0 release pull request removes the opt-in and turns them
-on.
+types reachable from the command line, and 10 from the desktop, both only with the opt-in until it was lifted for 0.3.0 (section 16): the kinds are on, with nothing to
+set.
 
 ## 15. Risks
 
@@ -1184,10 +1187,18 @@ decision is pending.
 | Q14 | **`trash rm` and `trash empty` on a server's own trash** (Jonas, 2026-11-22): refuse them, as first built, or delete there? | **Allowed, as on OxiCloud**: on the person's command the item, or everything, is deleted from Nextcloud's or ownCloud's trash bin for good (`trash empty` asks first unless `--yes`). Never by the engine, the check on connect or retention | The person asked for exactly that, and on CraftCloud's own server the same commands already do it; sending them to the server's web page for it helps nobody. The `DELETE` goes only to the trash's own address, for an item a fresh listing names; Q8 still holds for the check |
 | Q15 | **OpenCloud's sign-in** (Jonas, 2026-11-19): § 10 planned OIDC with PKCE in the browser and left open which client registration a third-party app could use without an admin, and whether a person can make an app token | **An app token the person makes in OpenCloud's web UI (Account › App Tokens)**, given to `craftcloud login <server> --kind opencloud --user NAME` (from a prompt or `CRAFTCLOUD_APP_PASSWORD`) and sent as Basic auth with the login name. **No OIDC flow in 0.3.0** | Pull request 8 verified it on OpenCloud 9.1.1 and in its documentation: the `auth-app` service is on by default and the proxy's `PROXY_ENABLE_APP_AUTH` defaults to `true`, so a token works with OpenCloud's defaults; measured with `PROXY_ENABLE_BASIC_AUTH` off (its default): the token answers 207 on `PROPFIND` and 200 on Graph, the account password 401. Registering an OIDC client for CraftCloud needs an admin's edit of `opencloud.yaml` (the identity provider registers only OpenCloud's own clients and has no dynamic registration), which § 2 rules out, and another product's client id is never used (AGENTS.md rule 23). The client never sees the account password (Q11) |
 
-### The opt-in until 0.3.0 (Q10)
+### The opt-in until 0.3.0 (Q10): lifted
+
+**Lifted on 2026-11-30, for 0.3.0.** The variable, its refusal, `crates/native/src/experimental.rs` and every
+branch that existed only for "not opted in" are gone: `--kind` and `--user` are in `--help`, `login --kind
+nextcloud|owncloud|opencloud|webdav` and `server check` work with nothing set, `craftcloud login SERVER` detects
+Nextcloud, ownCloud and OpenCloud, and the desktop's Connect sheet offers "Another kind of server" and Settings its
+Server panel. Every safety check that isn't about the opt-in stays (the check on connect, download only and
+refused, the probe runner's guards). Its refusal tests became tests that the same commands work with the old
+variable unset, `1` or `0` alike (`apps/craftcloud/tests/other_servers.rs`). What it was, while it held:
 
 The work lands on `main`, and a 0.2.x hotfix may be tagged from `main` at any time. So until the 0.3.0 release the
-new server kinds are switched off in every build unless the person running it switches them on:
+new server kinds were switched off in every build unless the person running it switched them on:
 
 - **The switch** is the environment variable `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, read in one place
   (`crates/native`) and used by the command line, the daemon and the desktop client alike. Only the exact value `1`

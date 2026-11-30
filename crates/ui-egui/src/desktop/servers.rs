@@ -3,9 +3,7 @@
 //! client found at the address, the picker and its forms, the server's own browser sign-in, the
 //! check on connect with its two panels, Settings › Server and the "What was checked" sheet.
 //!
-//! Nothing here is drawn, and nothing is asked of the host, unless the host says other kinds of
-//! server are switched on ([`DesktopHost::other_servers`], the opt-in of § 16). The steps are
-//! `craftcloud_core::connect::Flow`'s; the work is the host's, on threads of its own, so the
+//! The steps are `craftcloud_core::connect::Flow`'s; the work is the host's, on threads of its own, so the
 //! window keeps drawing whatever the server does.
 
 use craftcloud_core::ServerUrl;
@@ -148,7 +146,7 @@ impl<H: DesktopHost> DesktopApp<H> {
 
     /// Whether an address that isn't CraftCloud's is looked at for what else it is.
     pub(super) fn looks_for_other_kinds(&self) -> bool {
-        self.host.other_servers() && !self.craftcloud_only && matches!(self.flow.stage(), Stage::Address)
+        !self.craftcloud_only && matches!(self.flow.stage(), Stage::Address)
     }
 
     /// The address isn't a CraftCloud server: ask the host what it is. `otherwise` is what the

@@ -53,7 +53,7 @@ struct NativeHost {
     /// Looks for a newer release once a day (Settings › Check for updates), from the first frame on.
     updates: UpdateChecks,
     /// Other kinds of server (docs/WEBDAV-STORAGE.md § 11): detection, sign-ins and the check
-    /// on connect, each on a thread of its own. Does nothing without the opt-in.
+    /// on connect, each on a thread of its own.
     connector: Connector,
 }
 
@@ -161,13 +161,6 @@ impl DesktopHost for NativeHost {
             log::error!("not a server address: {}", plan.server);
             return;
         };
-        if let Some(why) = desktop_refusal(&self.store.get().0, self.connector.experimental()) {
-            // Never a sync with another kind of server through OxiCloud's driver.
-            log::error!("{why}");
-            self.sync = None;
-            self.blocked = Some(why);
-            return;
-        }
         if self.store.get().0.storage != craftcloud_core::sync::Storage::Oxicloud {
             // Tokens are CraftCloud's own sign-in: never a sync with another kind of server
             // through its driver (`start_other` syncs those).
@@ -189,10 +182,6 @@ impl DesktopHost for NativeHost {
         self.attach(handle, plan);
     }
 
-    fn other_servers(&self) -> bool {
-        self.connector.experimental()
-    }
-
     fn ask(&mut self, ask: craftcloud_core::connect::Ask) {
         let device = self.device();
         self.connector.ask(ask, &self.store.get().0, &device);
@@ -211,9 +200,6 @@ impl DesktopHost for NativeHost {
     }
 
     fn start_other(&mut self, settings: &ClientSettings, first: bool) -> Result<(), String> {
-        if let Some(why) = desktop_refusal(settings, self.connector.experimental()) {
-            return Err(why);
-        }
         // Chosen just now: the one time the folder is made (as `save_session`).
         if first && !settings.local_folder.is_empty() {
             std::fs::create_dir_all(&settings.local_folder).map_err(|e| format!("can't make {}: {e}", settings.local_folder))?;
@@ -387,15 +373,6 @@ impl DesktopHost for NativeHost {
     }
 }
 
-/// Why the desktop client won't sync with the saved settings' kind of server, if it won't:
-/// refused by this build without the opt-in, or a kind that has no driver yet
-/// (`craftcloud_native::experimental`). `None` for CraftCloud's own server, and with the opt-in
-/// for the kinds this build syncs. `experimental` is the opt-in as this client read it when it
-/// started (the connector's), so the window and the sync never disagree about it.
-fn desktop_refusal(settings: &ClientSettings, experimental: bool) -> Option<String> {
-    craftcloud_native::experimental::allowed(settings, experimental).err().map(str::to_owned)
-}
-
 /// Wakes whichever is running: the window's frames, or the loop that waits in the tray without one.
 struct Wake {
     window: Mutex<Option<egui::Context>>,
@@ -529,13 +506,6 @@ impl Client {
             return None;
         }
         self.desktop.host.store = store;
-        if let Some(why) = desktop_refusal(&saved, self.desktop.host.connector.experimental()) {
-            // Signed in to a kind of server this build doesn't sync (no opt-in, or no driver
-            // yet): it says so instead of reading the keychain.
-            log::warn!("{why}");
-            self.desktop.refuse(why);
-            return None;
-        }
         log::info!("a sign-in was saved on the command line: taking it");
         Some((saved.server, dir))
     }
@@ -869,12 +839,7 @@ fn main() -> ExitCode {
         })
     };
     let saved = store.get().0.clone();
-    // Settings naming another kind of server: refused by this build without the opt-in
-    // (docs/WEBDAV-STORAGE.md § 16), or a kind without a driver yet; the window opens and says
-    // so, and the keychain isn't read.
-    let experimental = craftcloud_native::experimental::experimental_webdav();
-    let refusal = desktop_refusal(&saved, experimental);
-    let keychain = (refusal.is_none() && !saved.server.is_empty()).then(|| read_keychain(saved.server.clone(), store.dir().map(Into::into), &wake));
+    let keychain = (!saved.server.is_empty()).then(|| read_keychain(saved.server.clone(), store.dir().map(Into::into), &wake));
     let control: control::Slot = Arc::default();
     // The command line's way in; a `craftcloud daemon` already answering keeps it.
     let _control_server = store
@@ -882,8 +847,8 @@ fn main() -> ExitCode {
         .filter(|dir| !control::is_running(dir))
         .and_then(|dir| control::serve_window(dir, Arc::clone(&control), Arc::clone(&show)).map_err(|e| log::warn!("no control channel: {e}")).ok());
     let updates = UpdateChecks::new(store.dir().map(Into::into), env!("CARGO_PKG_VERSION"), saved.check_for_updates, Arc::clone(&waker));
-    let connector = Connector::new(store.dir(), Arc::clone(&waker), experimental);
-    if refusal.is_none() && saved.storage != craftcloud_core::sync::Storage::Oxicloud {
+    let connector = Connector::new(store.dir(), Arc::clone(&waker));
+    if saved.storage != craftcloud_core::sync::Storage::Oxicloud {
         // Settings › Server shows the last check; it is read off the window's thread.
         connector.load_saved_check();
     }
@@ -902,11 +867,7 @@ fn main() -> ExitCode {
         connector,
     };
     // The desktop UI themes whichever window draws it; this context only stands in until then.
-    let mut desktop = DesktopApp::waiting_for_keychain(&egui::Context::default(), host, saved);
-    if let Some(why) = refusal {
-        log::warn!("{why}");
-        desktop.refuse(why);
-    }
+    let desktop = DesktopApp::waiting_for_keychain(&egui::Context::default(), host, saved);
     let tray = TRAY_WITHOUT_WINDOW.then(|| {
         let wake = Arc::clone(&wake);
         TrayHandle::spawn(move || wake.wake())
@@ -1021,17 +982,11 @@ mod tests {
 
     /// A client without a tray, keychain or notifications, its settings in `dir`.
     fn client(dir: &std::path::Path) -> (Client, Sender<ToWindow>) {
-        client_with(dir, false)
-    }
-
-    /// [`client`], with other kinds of server switched on or off (the opt-in, which a test can't
-    /// set in the environment: it is process-wide).
-    fn client_with(dir: &std::path::Path, experimental: bool) -> (Client, Sender<ToWindow>) {
         let waker: Waker = Arc::new(|| {});
         // Off: a test never asks GitHub.
         let updates = craftcloud_native::update_check::UpdateChecks::new(Some(dir.to_path_buf()), "0.0.0", false, Arc::clone(&waker));
         let host = NativeHost {
-            connector: craftcloud_native::connect::Connector::new(Some(dir), Arc::clone(&waker), experimental),
+            connector: craftcloud_native::connect::Connector::new(Some(dir), Arc::clone(&waker)),
             net: ThreadBackend::new(Arc::clone(&waker)),
             store: settings::open_in(dir),
             waker,
@@ -1229,7 +1184,7 @@ mod tests {
     }
 
     /// Settings naming another kind of server and a client waiting for its keychain.
-    fn waiting_with(dir: &std::path::Path, storage: craftcloud_core::sync::Storage, experimental: bool) -> Client {
+    fn waiting_with(dir: &std::path::Path, storage: craftcloud_core::sync::Storage) -> Client {
         let mut cli = settings::open_in(dir);
         let saved = craftcloud_core::sync::ClientSettings {
             server: "https://cloud.example.org".into(),
@@ -1240,7 +1195,7 @@ mod tests {
         };
         cli.set(settings::Prefs(saved));
         cli.flush().unwrap();
-        let (client, _show) = client_with(dir, experimental);
+        let (client, _show) = client(dir);
         assert!(client.desktop.wants_keychain());
         client
     }
@@ -1258,7 +1213,7 @@ mod tests {
             (Storage::Oxicloud, Credential::AppPassword { user: "john".into(), secret: "app-pw".into() }),
         ] {
             let dir = tempfile::tempdir().unwrap();
-            let mut client = waiting_with(dir.path(), storage, true);
+            let mut client = waiting_with(dir.path(), storage);
             client.keychain_answered(Some(answer));
             assert!(!client.desktop.wants_keychain(), "{storage:?}");
             assert!(client.desktop.host.sync.is_none(), "{storage:?}: nothing syncs");
@@ -1266,33 +1221,25 @@ mod tests {
         }
     }
 
-    /// Without the opt-in this client refuses another kind of server however it is asked: settings
-    /// naming one are refused when a sign-in is taken, and a sync of one is never started.
+    /// Settings naming another kind of server are taken like CraftCloud's own, with no variable
+    /// to set: the client waits for its sign-in from the keychain, and a sign-in to one saved on
+    /// the command line (`craftcloud login --kind nextcloud`) while it waits is taken.
     #[test]
-    fn another_kind_of_server_is_refused_without_the_opt_in() {
+    fn another_kind_of_server_is_taken_like_craftclouds_own() {
         use craftcloud_core::sync::Storage;
-        use craftcloud_ui_egui::desktop::DesktopHost;
-        let refused = craftcloud_native::experimental::REFUSED;
-        assert_eq!(super::desktop_refusal(&craftcloud_core::sync::ClientSettings::default(), false), None);
         let dir = tempfile::tempdir().unwrap();
-        let mut client = waiting_with(dir.path(), Storage::Nextcloud, false);
-        assert!(!client.desktop.host.other_servers());
-        let settings = client.desktop.host.store.get().0.clone();
-        assert_eq!(super::desktop_refusal(&settings, false).as_deref(), Some(refused));
-        assert_eq!(super::desktop_refusal(&settings, true), None, "with the opt-in, Nextcloud is synced");
-        assert_eq!(client.desktop.host.start_other(&settings, true), Err(refused.to_owned()));
-        assert!(client.desktop.host.sync.is_none() && !dir.path().join("CraftCloud").exists());
+        let saved = waiting_with(dir.path(), Storage::Nextcloud).desktop.host.store.get().0.clone();
+        assert_eq!(saved.storage, Storage::Nextcloud);
 
-        // `craftcloud login --kind nextcloud` run with the opt-in while this client, without it,
-        // waits on the Connect sheet: the sign-in is refused, and the keychain isn't read.
         let other = tempfile::tempdir().unwrap();
-        let (mut waiting, _show) = client_with(other.path(), false);
+        let (mut waiting, _show) = client(other.path());
         assert!(!waiting.desktop.wants_keychain(), "no server yet: the Connect sheet");
         let mut cli = settings::open_in(other.path());
-        cli.set(settings::Prefs(settings));
+        cli.set(settings::Prefs(saved));
         cli.flush().unwrap();
-        assert_eq!(waiting.take_sign_in(), None);
-        assert!(!waiting.desktop.wants_keychain(), "refused: back on the Connect sheet, saying why");
+        let (server, settings_dir) = waiting.take_sign_in().unwrap();
+        assert_eq!((server.as_str(), settings_dir.as_path()), ("https://cloud.example.org", other.path()));
+        assert!(waiting.desktop.wants_keychain(), "its keychain entry is read next");
     }
 
     #[test]

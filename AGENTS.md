@@ -124,7 +124,7 @@ how and why. Nothing here weakens a rule for new work; it says what exists today
   - **Progress log** (rule 19): `docs/ROADMAP.md`'s progress log is one list, edited in place, newest first; there
     are no fragment files.
   - **Integration tests** (rule 30): `apps/craftcloud/tests/` holds three test binaries (`cli_live.rs`,
-    `cli_logout.rs`, `experimental_webdav.rs`), and `crates/native/tests/live.rs` is one binary that is not at
+    `cli_logout.rs`, `other_servers.rs`), and `crates/native/tests/live.rs` is one binary that is not at
     `tests/it/main.rs`; the CI `live` and `other-servers` jobs run them by name (`--test cli_live`, `--test live`).
   - **Translations** (rule 16): CraftCloud's own user-facing text is English in the code and does not go through
     craft-i18n yet (it reaches the build only inside craft-libs' crates).
@@ -289,7 +289,7 @@ README's Status section in step.
   in a public repository they cost nothing, and adding them to CI is a maintainer decision.
   - `other-servers` runs the same two suites against Nextcloud, ownCloud, OpenCloud, `rclone serve webdav` and
     Apache `mod_dav`, one matrix entry per service of `tests/other-servers/compose.yaml`, with
-    `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` set for that job only. It runs when the `changes` job finds the sync, the
+    the old `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` still set for that job (nothing reads it since 0.3.0). It runs when the `changes` job finds the sync, the
     storage drivers, the live tests, the test servers or `ci.yml` among the changed files, every night (the only
     job the nightly run has) and by hand.
 - `.github/workflows/release.yml` (**Release**, replaces the old `desktop.yml`): on `v*` tags and by hand, the

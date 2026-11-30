@@ -159,8 +159,7 @@ pub type Connect = Box<dyn FnOnce() -> Result<(WebDav, StoredCheck), String> + S
 /// Starts syncing with another WebDAV server on its own thread. `connect` runs on that thread
 /// (the check on connect may take a while, and nothing slow runs before the window's first
 /// frame); until it answers the sync says it is checking the server, and if it fails the sync
-/// says why and does nothing. Only with the opt-in (`crate::experimental`), which the caller
-/// asks before calling this.
+/// says why and does nothing.
 pub fn start_webdav(plan: SyncPlan, connect: Connect, device: String, waker: Waker) -> Handle {
     start_storage(plan, Arc::default(), device, waker, move |cancel| {
         let (mut driver, check) = connect()?;

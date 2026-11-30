@@ -51,8 +51,6 @@ fn error_text(ui: &mut Ui, error: &str) {
 impl<H: DesktopHost> DesktopApp<H> {
     pub(super) fn connect_ui(&mut self, ui: &mut Ui, area: Rect) {
         let t = Look::get(ui.ctx());
-        // Other kinds of server (only with the opt-in): what else answers there, and the picker.
-        let others = self.host.other_servers();
         let looking = matches!(self.flow.stage(), Stage::Looking);
         let checking = self.net.is_waiting(&Key::Config) || looking;
         let found = self.net.is_waiting(&Key::Authorize);
@@ -89,7 +87,7 @@ impl<H: DesktopHost> DesktopApp<H> {
                     if let Some(n) = &self.note {
                         ui.add(egui::Label::new(egui::RichText::new(n).size(13.0).color(t.muted)).wrap());
                     }
-                    if others && !(checking || found) {
+                    if !(checking || found) {
                         ui.add_space(8.0);
                         other = servers::link(ui, servers::ANOTHER_KIND).clicked();
                     }

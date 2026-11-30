@@ -2,9 +2,8 @@
 //! (docs/WEBDAV-STORAGE.md § 13, the Live row; `tests/other-servers/README.md`).
 //!
 //! `CRAFTCLOUD_TEST_KIND` names it: `oxicloud` (the default, CraftCloud's own server, exactly the
-//! suite CI runs), `nextcloud`, `owncloud`, `opencloud` or `webdav` (any other WebDAV server). Every
-//! kind but `oxicloud` runs only with `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` (§ 16, "The opt-in until
-//! 0.3.0"); a kind the test can't run is a failure, never a silent skip. The other variables:
+//! suite CI runs), `nextcloud`, `owncloud`, `opencloud` or `webdav` (any other WebDAV server); a
+//! kind the test can't run is a failure, never a silent skip. The other variables:
 //!
 //! - `CRAFTCLOUD_TEST_SERVER`: the server (OxiCloud: its address; the others: the origin, e.g.
 //!   `http://127.0.0.1:8111`; `webdav`: the WebDAV address itself).
@@ -22,7 +21,6 @@
 //! using part of it.
 #![allow(dead_code)]
 
-use std::ffi::OsStr;
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -37,8 +35,6 @@ use craftcloud_native::storage::profile::{self, ServerProfile};
 
 /// The variable that names the kind.
 pub const KIND_VAR: &str = "CRAFTCLOUD_TEST_KIND";
-/// The opt-in every other kind needs (`craftcloud_native::experimental::VARIABLE`).
-pub const OPT_IN_VAR: &str = "CRAFTCLOUD_EXPERIMENTAL_WEBDAV";
 
 /// A kind of server the live tests can run against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,26 +89,20 @@ impl Kind {
     }
 }
 
-/// What a run that names another kind without the opt-in says.
-pub const NEEDS_OPT_IN: &str = "the live tests run against another kind of server only with CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1";
-
-/// The kind a run is for, from the variable's value and the opt-in's: unset is OxiCloud; an
-/// unknown word, or another kind without the opt-in (exactly `1`), is an error the run must show.
-pub fn kind_from(kind: Option<&str>, opt_in: Option<&OsStr>) -> Result<Kind, String> {
-    let kind = match kind.map(str::trim).filter(|k| !k.is_empty()) {
-        None => Kind::Oxicloud,
-        Some(word) => Kind::parse(word)
-            .ok_or_else(|| format!("{KIND_VAR}={word}: unknown kind of server (oxicloud, nextcloud, owncloud, opencloud or webdav)"))?,
-    };
-    if kind != Kind::Oxicloud && !opt_in.is_some_and(|v| v == "1") {
-        return Err(format!("{KIND_VAR}={}: {NEEDS_OPT_IN}", kind.as_str()));
+/// The kind a run is for, from the variable's value: unset is OxiCloud; an unknown word is an
+/// error the run must show.
+pub fn kind_from(kind: Option<&str>) -> Result<Kind, String> {
+    match kind.map(str::trim).filter(|k| !k.is_empty()) {
+        None => Ok(Kind::Oxicloud),
+        Some(word) => {
+            Kind::parse(word).ok_or_else(|| format!("{KIND_VAR}={word}: unknown kind of server (oxicloud, nextcloud, owncloud, opencloud or webdav)"))
+        }
     }
-    Ok(kind)
 }
 
 /// The kind this process runs against. A kind it can't run is a failure (`panic`), never a skip.
 pub fn kind() -> Kind {
-    match kind_from(std::env::var(KIND_VAR).ok().as_deref(), std::env::var_os(OPT_IN_VAR).as_deref()) {
+    match kind_from(std::env::var(KIND_VAR).ok().as_deref()) {
         Ok(kind) => kind,
         Err(why) => panic!("{why}"),
     }

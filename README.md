@@ -224,15 +224,14 @@ checked, and the known limits.
 
 **What works:** the server image and its first-run setup, the desktop client's two-way sync folder (versions,
 conflict copies, sign-in through the browser, a note when a new version is out), the web file browser, admin pages for users and server settings,
-single sign-on, the command line, and the `craftcloud` contract the Craft apps and the launcher can use.
+single sign-on, the command line, and the `craftcloud` contract the Craft apps and the launcher can use. On
+`main`, for 0.3.0 (not in a release yet), the desktop client and the command line also sync with Nextcloud,
+ownCloud, OpenCloud (download only) and other WebDAV servers, with nothing to switch on.
 
 **What's missing:**
 - code-signed desktop builds (macOS and Windows ask once before the first start);
 - opening cloud files in the Craft web apps in the browser;
 - `craftcloud://` links on macOS (they need an Apple Event handler);
-- syncing with a WebDAV server other than OxiCloud, such as Nextcloud or ownCloud (M9 in the roadmap, for 0.3.0;
-  on `main` for the command line and the desktop client behind the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in, not in
-  a release yet);
 - files on demand (a [design](docs/FILES-ON-DEMAND.md) only).
 
 > [!IMPORTANT]

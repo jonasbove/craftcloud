@@ -11,9 +11,9 @@
 //! (`CRAFTCLOUD_KEYCHAIN=off`), and works in a folder of its own, which it deletes at the end. Use
 //! a throwaway server.
 //!
-//! With `CRAFTCLOUD_TEST_KIND=nextcloud|owncloud|opencloud|webdav` and `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`
-//! ([`kind`]), [`the_command_line_on_another_kind_of_server`] runs instead: `login --kind webdav`
-//! with an app password, `server check` with the mode expected of the server, the file commands
+//! With `CRAFTCLOUD_TEST_KIND=nextcloud|owncloud|opencloud|webdav` ([`kind`]),
+//! [`the_command_line_on_another_kind_of_server`] runs instead: `login --kind webdav` with an app
+//! password, `server check` with the mode expected of the server, the file commands
 //! where two-way sync is allowed, and the answers of the commands that are OxiCloud's only.
 
 use std::io::{BufRead, BufReader};
@@ -33,7 +33,7 @@ struct Env {
     server: String,
     config: tempfile::TempDir,
     work: tempfile::TempDir,
-    /// More variables for every command (the opt-in, the app password).
+    /// More variables for every command (the app password).
     extra: Vec<(&'static str, String)>,
 }
 
@@ -44,7 +44,6 @@ impl Env {
             .env("CRAFTCLOUD_CONFIG_DIR", self.config.path())
             .env("CRAFTCLOUD_KEYCHAIN", "off")
             .env_remove("CRAFTCLOUD_SERVER")
-            .env_remove("CRAFTCLOUD_EXPERIMENTAL_WEBDAV")
             .env_remove("CRAFTCLOUD_APP_PASSWORD")
             .current_dir(self.work.path())
             .stdin(Stdio::null());
@@ -454,7 +453,7 @@ fn the_operator_scripts() {
     assert!(left.is_empty(), "temporary files left behind: {left:?}");
 }
 
-/// The command line on another kind of server (`CRAFTCLOUD_TEST_KIND`, with the opt-in): `login
+/// The command line on another kind of server (`CRAFTCLOUD_TEST_KIND`): `login
 /// --kind webdav` with the app password from `CRAFTCLOUD_APP_PASSWORD` (never an argument), `server
 /// check` measuring the mode expected of the server, the file, trash and version commands through
 /// the storage trait where two-way sync is allowed and refused with exit code 10 where it isn't,
@@ -474,7 +473,7 @@ fn the_command_line_on_another_kind_of_server() {
         server: server.url.clone(),
         config: tempfile::tempdir().unwrap(),
         work: tempfile::tempdir().unwrap(),
-        extra: vec![("CRAFTCLOUD_EXPERIMENTAL_WEBDAV", "1".to_owned()), ("CRAFTCLOUD_APP_PASSWORD", app_password.clone())],
+        extra: vec![("CRAFTCLOUD_APP_PASSWORD", app_password.clone())],
     };
     env.fails(3, &["ls"]);
 

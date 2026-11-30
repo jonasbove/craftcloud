@@ -33,8 +33,6 @@ pub(super) struct FakeDesktop {
     opened_folders: u32,
     /// What the update check found.
     pub(super) new_version: Option<NewVersion>,
-    /// Other kinds of server are switched on (the opt-in).
-    pub(super) others: bool,
     /// What the window asked for, in order.
     pub(super) asks: Vec<craftcloud_core::connect::Ask>,
     /// What the job has to say next.
@@ -49,10 +47,6 @@ pub(super) struct FakeDesktop {
 }
 
 impl FakeDesktop {
-    /// A host with other kinds of server switched on (the opt-in).
-    pub(super) fn with_others() -> Self {
-        Self { others: true, ..Self::default() }
-    }
     /// The settings last saved with `save_prefs`.
     pub(super) fn prefs_saved(&self) -> Option<&ClientSettings> {
         self.prefs.as_ref()
@@ -165,9 +159,6 @@ impl DesktopHost for FakeDesktop {
     }
     fn time_zone(&self) -> jiff::tz::TimeZone {
         self.zone.clone().unwrap_or(jiff::tz::TimeZone::UTC)
-    }
-    fn other_servers(&self) -> bool {
-        self.others
     }
     fn ask(&mut self, ask: craftcloud_core::connect::Ask) {
         self.asks.push(ask);
@@ -325,6 +316,10 @@ fn a_server_that_is_not_craftcloud_is_refused() {
     let mut h = app(ClientSettings::default(), None);
     connect(&mut h);
     h.state_mut().host.net.answer("/craftcloud/config.json", Ok(HttpResponse::new(404, b"<html>".to_vec())));
+    h.run();
+    // The client looks what else answers there; nothing it knows does.
+    assert_eq!(h.state().host.asks, [craftcloud_core::connect::Ask::Detect { address: "http://127.0.0.1:8093".into() }]);
+    h.state_mut().host.news.push(craftcloud_core::connect::News::Detected(None));
     h.run();
     h.get_by_label("That address answers, but it isn't a CraftCloud server.");
     assert_eq!(h.state().host.net.sent_to("/api/auth/device/authorize"), 0);
@@ -924,22 +919,6 @@ fn download_only_is_said_beside_the_state() {
     assert_eq!(super::status_text(&unknown), "Up to date");
     let failed = SyncProgress { state: SyncState::Failed("x".into()), mode: Some(Mode::DownloadOnly), ..SyncProgress::default() };
     assert_eq!(super::status_text(&failed), "Error", "a stopped sync says what stopped it");
-}
-
-/// Settings naming a kind of server this build won't sync with: the host refuses, the window
-/// opens on the Connect sheet with the message, and no sign-in is started or taken.
-#[test]
-fn a_refused_kind_of_server_opens_the_window_with_the_message() {
-    let mut h = app(signed_in_settings(), None);
-    h.state_mut().screen = Screen::Keychain;
-    h.state_mut().refuse("This build syncs only with a CraftCloud server; set CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 to try other servers".into());
-    h.run();
-    assert!(matches!(h.state().screen, Screen::Connect(_)));
-    h.get_by_label_contains("CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1");
-    assert!(!h.state().wants_keychain(), "a keychain answer that arrives late changes nothing");
-    h.state_mut().keychain_answered(Some(Tokens { access_token: "a".into(), refresh_token: "r".into() }));
-    h.run();
-    assert!(matches!(h.state().screen, Screen::Connect(_)) && h.state().host.started.is_empty(), "no sync was started");
 }
 
 #[test]

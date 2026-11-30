@@ -9,7 +9,6 @@ use craftcloud_core::api::{dav, folders};
 use craftcloud_core::http::{HttpRequest, HttpResponse};
 use craftcloud_core::storage::probe::{Base, StoredCheck};
 use craftcloud_core::sync::{ClientSettings, Storage};
-use craftcloud_native::experimental;
 use craftcloud_native::secrets::{Credential, TokenStore};
 use craftcloud_native::session::{AppPasswordSession, Session};
 use craftcloud_native::settings::{self, Store};
@@ -64,12 +63,6 @@ impl Ctx {
 
     pub fn tokens(&self, server: &ServerUrl) -> TokenStore {
         TokenStore::new(&server.to_string(), self.store.dir())
-    }
-
-    /// Whether this build may use the settings' kind of server (docs/WEBDAV-STORAGE.md § 16):
-    /// another kind only with `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, and only one with a driver.
-    pub fn allowed(&self) -> Result<()> {
-        experimental::allowed_here(&self.settings()).map_err(CliError::error)
     }
 
     /// The kind of server the commands talk to: the settings' (`--server` names another

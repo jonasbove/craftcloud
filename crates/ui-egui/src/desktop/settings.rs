@@ -5,7 +5,7 @@ use craftcloud_core::sync::{Appearance, SyncProgress, SyncState};
 use craftcloud_core::update::NewVersion;
 use egui::{Rect, Ui, vec2};
 
-use super::{DesktopApp, DesktopHost, host_of};
+use super::{DesktopApp, DesktopHost};
 use crate::chrome::{self, Hero, Icon, Kind, Part, desk};
 use crate::theme::Tokens as Look;
 
@@ -49,10 +49,8 @@ impl<H: DesktopHost> DesktopApp<H> {
                     if wide {
                         ui.columns(2, |cols| {
                             self.account_panel(&mut cols[0], &mut picks);
-                            if self.host.other_servers() {
-                                cols[0].add_space(14.0);
-                                self.server_panel(&mut cols[0], p);
-                            }
+                            cols[0].add_space(14.0);
+                            self.server_panel(&mut cols[0], p);
                             self.computer_panel(&mut cols[1], p, &mut picks);
                             cols[1].add_space(14.0);
                             about_panel(&mut cols[1], new_version.as_ref(), &mut picks);
@@ -60,10 +58,8 @@ impl<H: DesktopHost> DesktopApp<H> {
                     } else {
                         self.account_panel(ui, &mut picks);
                         ui.add_space(14.0);
-                        if self.host.other_servers() {
-                            self.server_panel(ui, p);
-                            ui.add_space(14.0);
-                        }
+                        self.server_panel(ui, p);
+                        ui.add_space(14.0);
                         self.computer_panel(ui, p, &mut picks);
                         ui.add_space(14.0);
                         about_panel(ui, new_version.as_ref(), &mut picks);
@@ -128,19 +124,15 @@ impl<H: DesktopHost> DesktopApp<H> {
 
     fn account_panel(&mut self, ui: &mut Ui, picks: &mut Picks) {
         let t = Look::get(ui.ctx());
-        let host = self.server.as_ref().map(host_of).unwrap_or_default();
         let user = self.user_name().unwrap_or_else(|| "…".to_owned());
-        // With other kinds of server switched on, the address is said once, in the Server panel.
-        let rows = if self.host.other_servers() { vec![("User", user)] } else { vec![("Server", host), ("User", user)] };
+        // The address is said once, in the Server panel.
         chrome::panel(ui, "Account", |ui| {
-            for (key, value) in rows {
-                ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(vec2(80.0, 22.0), egui::Sense::hover());
-                    let g = ui.painter().layout_no_wrap(key.to_uppercase(), egui::FontId::monospace(11.0), t.muted);
-                    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - g.size().y / 2.0), g, t.muted);
-                    ui.add(egui::Label::new(egui::RichText::new(value).size(14.0).color(t.ink_strong)).truncate());
-                });
-            }
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(vec2(80.0, 22.0), egui::Sense::hover());
+                let g = ui.painter().layout_no_wrap("USER".to_owned(), egui::FontId::monospace(11.0), t.muted);
+                ui.painter().galley(egui::pos2(rect.left(), rect.center().y - g.size().y / 2.0), g, t.muted);
+                ui.add(egui::Label::new(egui::RichText::new(user).size(14.0).color(t.ink_strong)).truncate());
+            });
             ui.add_space(6.0);
             let field = chrome::field(ui, "This device", &mut self.device, false, Some("Names the conflict copies made on this computer."));
             if field.lost_focus() && self.device_changed() {

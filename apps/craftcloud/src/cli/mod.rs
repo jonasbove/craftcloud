@@ -76,13 +76,12 @@ pub enum Cmd {
         /// Tokens, and --user NAME; SERVER is its address; detected when left out; download only)
         /// or webdav (any other WebDAV server, signed in to with an app or WebDAV password; SERVER
         /// is then its WebDAV address, e.g. https://cloud.example.org/remote.php/dav/files/NAME/).
-        /// Experimental: needs CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 until 0.3.0.
-        #[arg(long, value_name = "KIND", hide = !craftcloud_native::experimental::experimental_webdav())]
+        #[arg(long, value_name = "KIND")]
         kind: Option<String>,
         /// The user name, for a server signed in to with an app or WebDAV password: required with
         /// --kind webdav, --kind owncloud and --kind opencloud; with --kind nextcloud it signs in with an app
         /// password you made in the server's Settings › Security instead of the browser.
-        #[arg(long, value_name = "NAME", hide = !craftcloud_native::experimental::experimental_webdav())]
+        #[arg(long, value_name = "NAME")]
         user: Option<String>,
     },
     /// Sign this computer out (the desktop client too).
@@ -544,12 +543,6 @@ fn is_closed_pipe(panic_message: &str) -> bool {
 }
 
 fn run(ctx: &mut Ctx, command: Cmd) -> Result<()> {
-    // A settings file naming another kind of server is refused by a build without the opt-in
-    // (docs/WEBDAV-STORAGE.md § 16), before anything is read from or written to a server or the
-    // sync folder. Signing out (which forgets it) and the built-in app list still work.
-    if !matches!(command, Cmd::Logout | Cmd::Apps) {
-        ctx.allowed()?;
-    }
     match command {
         Cmd::Login { server, no_browser, kind, user } => account::login(ctx, server.as_deref(), no_browser, kind.as_deref(), user.as_deref()),
         Cmd::Logout => account::logout(ctx),

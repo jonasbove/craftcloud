@@ -40,6 +40,7 @@ Label |  | Include http:// or https://. Your admin has it, or the web app's home
 TextRun |  | Include http:// or https://. Your admin has it, or the web app's home page. | 184,302 414x15
 Label |  | That address answers, but it isn't a CraftCloud server. | 184,333 330x16
 TextRun |  | That address answers, but it isn't a CraftCloud server. | 184,333 330x16
+Link | Another kind of server |  | 184,363 132x19
 GenericContainer |  |  | 
 Button | Quit |  | 184,467 34x24
 GenericContainer |  |  | 
