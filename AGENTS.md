@@ -114,13 +114,12 @@ how and why. Nothing here weakens a rule for new work; it says what exists today
   licence check (`deny.toml`, `cargo deny`) follows that allowlist, and is stricter: `MPL-2.0`, `Unlicense` and
   `CC0-1.0` pass only for the crates `deny.toml` names (its `exceptions`), so a new crate under one of them needs its
   own entry there.
-- **CI** (rule 17): `house-rules.yml`, `nix.yml` and `packaging-lint.yml` call craft-common-actions' shared check,
-  Nix workflow and packaging lint (the last two pinned to a commit). `ci.yml` still writes the shared gate out by
-  hand, a choice made while the repository was private: the shared workflows use StepSecurity's actions, which need
-  a paid subscription in a private repository. It is public since 2026-11-14, so the gate is to move too, in a pull
-  request of its own. `release.yml` and `image.yml` stay CraftCloud's own ([UPSTREAM.md D1](docs/UPSTREAM.md)). CI
-  runs on Linux; see [CI workflows](#ci-workflows). "Don't add or change CI in a feature or fix change" stands: a
-  pull request that changes only CI, for its own review, is the exception rule 17 allows.
+- **CI** (rule 17): `house-rules.yml`, `nix.yml`, `packaging-lint.yml` and `ci.yml`'s `gate` and `web` call
+  craft-common-actions' shared check, Nix workflow, packaging lint and gate, pinned to a commit (the house-rules
+  check runs craft-contrib's `main`). `release.yml` and `image.yml` stay CraftCloud's own
+  ([UPSTREAM.md D1](docs/UPSTREAM.md)), and so do `ci.yml`'s `live`, `other-servers` and `deny`. CI runs on Linux;
+  see [CI workflows](#ci-workflows). "Don't add or change CI in a feature or fix change" stands: a pull request
+  that changes only CI, for its own review, is the exception rule 17 allows.
 - **Open departures from SHOULD rules**, each to be fixed in a pull request of its own:
   - **Progress log** (rule 19): `docs/ROADMAP.md`'s progress log is one list, edited in place, newest first; there
     are no fragment files.
@@ -279,8 +278,11 @@ README's Status section in step.
 - Never add, guess or copy anyone's name from git config, commit authors or GitHub profiles.
 
 ### CI workflows
-- `.github/workflows/ci.yml` (**CI**): `test` runs `cargo xtask ci` on Linux and checks that `Cargo.lock` is
-  unchanged; `web` builds the web frontend with Trunk; `live` builds the server image from the tree, starts it with
+- `.github/workflows/ci.yml` (**CI**): `gate` and `web` call craft-common-actions' `gate.yml`, pinned to a commit
+  rather than `@main` (CraftCloud is not a storytold repository, so a breaking change there would come without a pull
+  request here): `gate` runs `cargo xtask ci` on Linux and checks that `Cargo.lock` is unchanged, `web` builds the web
+  frontend with Trunk (`cargo xtask web`), each with a dependency cache of its own. `live`, `other-servers` and
+  `deny` are CraftCloud's own: `deny` runs `cargo deny check`; `live` builds the server image from the tree, starts it with
   `scripts/smoke-test` (`KEEP=1`) and runs `apps/craftcloud/tests/cli_live.rs` and `crates/native/tests/live.rs`
   against it, the server's logs kept as an artifact when they fail. Linux only; macOS and Windows build on `v*` tags
   and by hand (`release.yml`). That was chosen while the repository was private, where their minutes cost 10× and 2×;
