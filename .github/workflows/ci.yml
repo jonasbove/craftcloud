@@ -178,7 +178,7 @@ jobs:
         # `git fetch` or `git diff` that fails (the commit before a forced push is gone, say)
         # runs the job.
         run: |
-          touched='^(crates/core/src/(storage|reconcile|names|sync|http)|crates/core/src/api/dav|crates/native/src/(storage|sync|session|http|experimental)|crates/native/tests/|apps/craftcloud/tests/|tests/other-servers/|\.github/workflows/ci\.yml$)'
+          touched='^(crates/core/src/(storage|reconcile|names|sync|http)|crates/core/src/api/dav|crates/native/src/(storage|sync|session|http)|crates/native/tests/|apps/craftcloud/tests/|tests/other-servers/|\.github/workflows/ci\.yml$)'
           run=true
           files=""
           case "$EVENT" in
@@ -196,8 +196,7 @@ jobs:
   # (download only expected) and Apache mod_dav (two-way expected). One matrix entry per service of
   # tests/other-servers/compose.yaml (images pinned by digest, loopback only); only that entry's
   # server is started. The suites assert the sync mode each server must get, so a server that got
-  # better or worse fails. CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1 is set for this job only (§ 16): nothing
-  # a person runs gets it from here.
+  # better or worse fails.
   # Runs when `changes` says so: on pull requests and pushes that touch the sync, the storage
   # drivers, the live tests, the test servers or this file; nightly; and by hand.
   other-servers:
@@ -255,7 +254,6 @@ jobs:
     env:
       COMPOSE_FILE: tests/other-servers/compose.yaml
       COMPOSE_PROJECT_NAME: craftcloud-others
-      CRAFTCLOUD_EXPERIMENTAL_WEBDAV: "1"
       CRAFTCLOUD_TEST_KIND: ${{ matrix.kind }}
       CRAFTCLOUD_TEST_MODE: ${{ matrix.mode }}
       CRAFTCLOUD_TEST_SERVER: ${{ matrix.url }}
