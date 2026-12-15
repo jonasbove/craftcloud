@@ -162,7 +162,7 @@ forwards to `CRAFTCLOUD_BIND:CRAFTCLOUD_HOST_PORT`.
 **Images:** every release publishes `ghcr.io/jonasbove/craftcloud:<ver>` and `:latest` (slim), and `:<ver>-apps`
 and `:latest-apps` with the Craft apps for the browser (about 770 MB to download, 2.1 GB on disk). The same
 images are on Docker Hub as `jonasbove/craftcloud` (`docker.io/jonasbove/craftcloud:<ver>`). To choose
-when you update, pin a version in `.env`: `CRAFTCLOUD_IMAGE=ghcr.io/jonasbove/craftcloud:0.2.0`. Each image
+when you update, pin a version in `.env`: `CRAFTCLOUD_IMAGE=ghcr.io/jonasbove/craftcloud:0.3.0`. Each image
 carries a signed build-provenance attestation:
 `gh attestation verify oci://ghcr.io/jonasbove/craftcloud:<ver> --repo jonasbove/craftcloud`.
 
@@ -205,7 +205,7 @@ inputs.craftcloud = {
 ```
 
 `image` defaults to `ghcr.io/jonasbove/craftcloud:latest`; set `services.craftcloud.image` to a pinned version
-(`ghcr.io/jonasbove/craftcloud:0.2.0`), the `-apps` image, or your own registry's.
+(`ghcr.io/jonasbove/craftcloud:0.3.0`), the `-apps` image, or your own registry's.
 `imageFile` loads the image from the Nix store instead of a registry (a `pkgs.dockerTools.pullImage` pinned by
 digest, for a machine that can't reach one).
 
@@ -218,15 +218,15 @@ nix build .#checks.x86_64-linux.vm-sync -L
 
 ## Status
 
-CraftCloud is in **early alpha**: version 0.2.0 is the current release. [**docs/ROADMAP.md**](docs/ROADMAP.md) has
+CraftCloud is in **early alpha**: version 0.3.0 is the current release. [**docs/ROADMAP.md**](docs/ROADMAP.md) has
 where each part stands, the milestones and what's next; [docs/STATUS.md](docs/STATUS.md) what works, how it was
 checked, and the known limits.
 
 **What works:** the server image and its first-run setup, the desktop client's two-way sync folder (versions,
 conflict copies, sign-in through the browser, a note when a new version is out), the web file browser, admin pages for users and server settings,
-single sign-on, the command line, and the `craftcloud` contract the Craft apps and the launcher can use. On
-`main`, for 0.3.0 (not in a release yet), the desktop client and the command line also sync with Nextcloud,
-ownCloud, OpenCloud (download only) and other WebDAV servers, with nothing to switch on.
+single sign-on, the command line, and the `craftcloud` contract the Craft apps and the launcher can use. Since
+0.3.0 the desktop client and the command line also sync with Nextcloud, ownCloud, OpenCloud (download only) and
+other WebDAV servers, with nothing to switch on.
 
 **What's missing:**
 - code-signed desktop builds (macOS and Windows ask once before the first start);

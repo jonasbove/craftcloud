@@ -281,10 +281,14 @@ README's Status section in step.
 - `.github/workflows/ci.yml` (**CI**): `gate` and `web` call craft-common-actions' `gate.yml`, pinned to a commit
   rather than `@main` (CraftCloud is not a storytold repository, so a breaking change there would come without a pull
   request here): `gate` runs `cargo xtask ci` on Linux and checks that `Cargo.lock` is unchanged, `web` builds the web
-  frontend with Trunk (`cargo xtask web`), each with a dependency cache of its own. `live`, `other-servers` and
-  `deny` are CraftCloud's own: `deny` runs `cargo deny check`; `live` builds the server image from the tree, starts it with
+  frontend with Trunk (`cargo xtask web`), each with a dependency cache of its own. Nothing here says when
+  craft-common-actions moves on: a newer `gate.yml` is noticed by watching that repository (its releases or
+  commits on `main`), and moving the pin is a CI pull request of its own. `live`, `other-servers` and `deny` are
+  CraftCloud's own: `deny` runs `cargo deny check`; `live` builds the server image from the tree, starts it with
   `scripts/smoke-test` (`KEEP=1`) and runs `apps/craftcloud/tests/cli_live.rs` and `crates/native/tests/live.rs`
-  against it, the server's logs kept as an artifact when they fail. Linux only; macOS and Windows build on `v*` tags
+  against it, the server's logs kept as an artifact when they fail. `live` has a dependency cache of its own that
+  only pushes to `main` save; `other-servers` restores it and never saves it, so the first run after GitHub evicts
+  it builds cold. Linux only; macOS and Windows build on `v*` tags
   and by hand (`release.yml`). That was chosen while the repository was private, where their minutes cost 10× and 2×;
   in a public repository they cost nothing, and adding them to CI is a maintainer decision.
   - `other-servers` runs the same two suites against Nextcloud, ownCloud, OpenCloud, `rclone serve webdav` and

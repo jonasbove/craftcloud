@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- **The server keeps everything on its data volume.** OxiCloud's temporary files (reading a photo's or video's
-  details, its translations) and Caddy's few files used to go to `/tmp` inside the container; they now go to
-  `/app/storage/.craftcloud/tmp` and `.craftcloud/caddy` on the `storage` volume, and `tmp/` is emptied on every
-  start. The image now declares `/app/storage` a volume, so a `docker run` without `-v` still keeps the files
-  in a Docker volume instead of the container's own layer, which `docker rm` deletes. With `compose.yaml` your
-  files were always on the volume, and nothing needs doing when you update.
+## 0.3.0
+
+**Updating from 0.2.0 with CraftCloud's own server: the server and the desktop clients can be updated in any
+order.** Nothing in 0.3.0 changes how the sync decides there. **If you sync an account on Nextcloud, ownCloud,
+OpenCloud or another WebDAV server, every device that syncs it must run 0.3.0:** no earlier CraftCloud can sync with
+such a server. Read "When updating" first; nothing in your settings or data needs changing.
+
+### When updating
+
 - **CraftCloud syncs with Nextcloud, ownCloud, OpenCloud (download only) and other WebDAV servers.** Nothing needs
   switching on any more: the environment variable `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` the test builds asked for is
   gone, and setting it changes nothing. The command line offers `craftcloud login SERVER --kind
@@ -18,6 +21,40 @@
   exactly as before. The entries below say what each kind does. **A new kind of server: upgrade all devices
   together.** No CraftCloud before 0.3.0 can sync an account on a Nextcloud, ownCloud, OpenCloud or other WebDAV
   server: each device that syncs such an account must run 0.3.0 or later.
+- **The trash in your CraftCloud folder keeps a file deleted in the cloud for 30 days.** What the sync moves into
+  `.craftcloud/trash/` there (files deleted in the cloud, both ways and under download only) is removed for good
+  once it has been there more than 30 days, by this computer's clock, as the trash CraftCloud keeps on another
+  WebDAV server does. Until then you can copy a file back out by hand. Anything you put in that folder yourself,
+  under a name without a time, stays. Devices need not be upgraded together: this only empties the trash in this
+  computer's own folder, which the sync never looks into; what the sync skips, plans and sends is unchanged.
+- **Start at login from the Flatpak.** Settings › Start at login now asks the desktop through its Background
+  portal, which may ask you to allow it; GNOME and KDE have that portal. Where the desktop's portal lacks it
+  (Hyprland, Sway), Settings says so: add `flatpak run io.github.jonasbove.craftcloud --hidden` to its startup
+  programs. Turning it on once more after updating is all it needs; the entry earlier versions wrote inside the
+  sandbox, which never started anything, is removed then. Nothing else about the Flatpak needs care when updating.
+- **A folder another sync program syncs is refused.** The desktop client, `craftcloud daemon` and `sync --once` no
+  longer sync a folder that holds another sync client's database (`.sync_*.db`, `.owncloudsync.log` or
+  `.csync_journal.db`, Nextcloud's or ownCloud's desktop client): two sync engines on one folder fight over it.
+  Choose another folder. Nothing else needs care when updating.
+- **Desktop: Ctrl+Q closes the window, and the sign-in screens' buttons are craft-ui's.** The
+  desktop client now runs on the Craft apps' shared UI runtime (craft-ui), starting with the buttons on the sign-in
+  screens, which take craft-ui's look; the rest of the window keeps CraftCloud's for now. Ctrl+Q now closes the
+  window the way its close button does: to the tray where there is one (Quit in the tray menu still quits). The desktop program is about 5.6 MB (16%)
+  bigger. Nothing else needs care when updating: the sync, the settings and the sign-in are unchanged.
+
+### New
+
+- **Nextcloud.** `craftcloud login cloud.example.org --kind nextcloud` signs in to a Nextcloud through the browser
+  the way its own clients do (an app password is made for this computer; your account password never reaches CraftCloud; `--user NAME` takes an app password you made
+  in Settings › Security instead), and the sync uses Nextcloud's own trash and versions once the check on connect
+  has confirmed them: a delete lands in Nextcloud's trash bin, `trash ls|restore` and `versions` work on them, and
+  `trash rm|empty` delete from it for good on your command (the sync and the check on connect never do). Nextcloud
+  reuses a file's version tag when it is overwritten within the same second as the write before it, so every
+  upload carries its checksum and is read back; a write by someone else in that second is kept as a conflict copy,
+  never overwritten. `logout` deletes the app password on the server. **A new kind of server: upgrade all devices
+  together.** Every device that syncs an account on a Nextcloud must run this version or later: no earlier
+  CraftCloud can sync with one (a generic WebDAV sign-in to a Nextcloud, made with an earlier test build,
+  keeps its client trash in `.craftcloud/trash/`; sign in again with `--kind nextcloud`).
 - **ownCloud.** `craftcloud login cloud.example.org --kind owncloud --user NAME` signs in to an ownCloud 10 with an
   app password you make in its Settings › Security › "App passwords / tokens" (your account password never reaches CraftCloud; ownCloud has no browser sign-in a client
   can use without an admin), and the sync uses ownCloud's own trash bin and versions once the check on connect has
@@ -39,30 +76,19 @@
   trash and versions; `logout` forgets the token (revoke it on the same page). **A new kind of server: upgrade all
   devices together.** Every device that syncs an account on an OpenCloud must run this version or later: no earlier
   CraftCloud can sync with one.
-- **Start at login from the Flatpak.** Settings › Start at login now asks the desktop through its Background
-  portal, which may ask you to allow it; GNOME and KDE have that portal. Where the desktop's portal lacks it
-  (Hyprland, Sway), Settings says so: add `flatpak run io.github.jonasbove.craftcloud --hidden` to its startup
-  programs. Turning it on once more after updating is all it needs; the entry earlier versions wrote inside the
-  sandbox, which never started anything, is removed then. Nothing else about the Flatpak needs care when updating.
-- **The trash in your CraftCloud folder keeps a file deleted in the cloud for 30 days.** What the sync moves into
-  `.craftcloud/trash/` there (files deleted in the cloud, both ways and under download only) is removed for good
-  once it has been there more than 30 days, by this computer's clock, as the trash CraftCloud keeps on another
-  WebDAV server does. Until then you can copy a file back out by hand. Anything you put in that folder yourself,
-  under a name without a time, stays. Devices need not be upgraded together: this only empties the trash in this
-  computer's own folder, which the sync never looks into; what the sync skips, plans and sends is unchanged.
-- **A file deleted in the cloud is kept in this computer's `.craftcloud/trash/` too.** Before, a two-way sync
-  removed it from the local folder for good (the cloud's trash still had it); now it goes into `.craftcloud/trash/`
-  in your CraftCloud folder, as it already did under download only, and a file you saved after the sync looked is
-  never removed at all. Nothing needs care when updating: what the sync
-  skips, what it plans and what it sends to the cloud are unchanged, so devices need not be upgraded together.
-- **`craftcloud save --if-match` compares the tag exactly.** A weak tag (`W/"…"`) no longer matches the strong
-  one the server lists (exit code 5, nothing written); with or without quotes still works. `save --force` over a
-  file the server lists without a version tag is now refused with code 5 before anything is written or kept.
-- **Download only: files deleted here no longer wait as a mass delete.** On a server the client syncs downwards
-  only, a delete made on this computer never reaches the cloud, so the client no longer stops to ask about many
-  of them: the files come down again on the next pass. Many files deleted in the cloud still wait for you, as
-  before. Nothing needs care when updating: this changes what one client asks, not what reaches the cloud, so
-  devices need not be upgraded together.
+- **Other WebDAV servers.** The command line can sign in to any other WebDAV server
+  (`craftcloud login <WebDAV address> --kind webdav --user NAME`, with an app or WebDAV password) and sync with it,
+  keeping its own trash and versions in `.craftcloud/` there; the check on connect decides two-way or download
+  only. On such a server the client trash and version commands work too (`craftcloud trash ls|restore|rm|empty`,
+  `craftcloud versions`), the client trash keeps an entry 30 days (by the server's clock; only `trash empty` clears
+  it sooner), the check re-runs by itself when it is more than a day old or the server's version string changed, and
+  the sync drops to download only (and says so) if the server ever replaces a file it was told to leave alone.
+  CraftCloud's own server syncs exactly as before. The 30-day trash sweep and the drop to download only are rules only this version's
+  clients follow; that is fine, because no earlier CraftCloud can sync with such a server at all (below).
+  **A new kind of server: upgrade all devices together.** Every device that syncs an
+  account on another WebDAV server must run this version or later: no earlier CraftCloud can sync with such a
+  server, so none can undo its plan, and from now on any change to how a server kind is decided or what it skips
+  gets its own line here, as for CraftCloud's server.
 - **Seven colour themes** besides CraftCloud's own look, which stays the default: Catppuccin, Dracula, Gruvbox,
   Nord, One Dark, Solarized Light and Tokyo Night. Pick one in the desktop client's Settings › Theme, or on the
   web in the account menu (under your name; the browser remembers it). Themes with a light and a dark variant
@@ -80,27 +106,37 @@
   while it is still that version (else exit 5, `conflict`, and nothing is written), and `save`/`put` answer with
   the new `etag`. `craftcloud get PATH -` writes a file's bytes, and only them, to stdout. Existing fields and exit
   codes are unchanged.
-- **A download a virus scanner holds for a moment is no longer thrown away** (mostly Windows): putting it in
-  place is tried again for a moment, and a file you save meanwhile is never overwritten. The client's own state
-  and settings files are now flushed to disk before they replace the old ones, so a crash or power cut can't
-  leave a half-written one. Nothing needs care when updating: what the sync skips and how it decides are
-  unchanged.
+- **`craftcloud server check`** prints what the server guarantees the sync, each check in plain words, and the sync
+  mode that allows. On a CraftCloud server it reports the known capabilities (two-way) and writes nothing to the
+  server. Nothing needs care when updating.
+- **`craftcloud status --json` says the sync `mode`** (`two_way` on a CraftCloud server), `sync --once --json` too,
+  and a new exit code 10 (kind `unsupported`) means "not available on this server". Existing codes and fields keep
+  their meaning.
 - **LoveCraft is a Craft app here.** `craftcloud apps` lists it, and `--app prosecraft-rs` (`files`, `ls`,
   `recent`, `search`, `starred`, `save`) keeps its `.prosecraft` backups; a `.prosecraft` file saved without `--to`
-  goes to `LoveCraft/`. The `-apps` image serves its web build (0.2.0, with the `craft-web-host` bridge) at
+  goes to `LoveCraft/`. The `-apps` image serves its web build (0.3.0, with the `craft-web-host` bridge) at
   `/apps/prosecraft-rs/`, switched on and off like the others.
-- **An app's web build may carry another name than its id.** `release_name` in `apps.toml` names the release
-  file, `<release_name>-web-<version>.zip` (LoveCraft's is `lovecraft-web-…`, its id `prosecraft-rs`);
-  `cargo xtask bump-apps` looks for it and the manifest check refuses an `asset` that doesn't match it. Without
-  it the id is used, as before.
-- **A folder move that keeps failing is never given up, and says so.** A folder whose move the server can't do
-  (below) is asked for again for as long as it takes; it is never copied instead and never dropped. After the first
-  failed try the activity list says so; after the third the window ("A folder move is waiting", with a "Try again"
-  button), the tray icon (the amber "waiting" look) and a notification say it; after the fifth a last notification
-  follows, and the tries go on without another one. Tries one to three come one a pass; the fourth waits 2 minutes,
-  the fifth and every later one 5 minutes ("Sync now", "Try again" and `craftcloud sync` ask at once). `craftcloud
-  status --json` lists such folders as `waiting_moves` with their `attempts`. A move that succeeds clears the count.
-  Nothing needs care when updating: only this client's own retries and messages change.
+- **The `-apps` image serves newer Craft web apps:** WordCraft 0.21.0, GridCraft 0.20.0, DeckCraft 0.20.0,
+  PdfCraft 0.23.2, FigCraft 0.20.0, CADCraft 0.21.0, FilmCraft 0.21.1, LightCraft 0.23.0, VectorCraft 0.25.3,
+  EffectCraft 0.26.0, PhotoCraft 0.24.6, DesignCraft 0.22.0, SoundCraft 0.21.0, TextureCraft 0.7.3 and
+  MaterialCraft 0.5.0, and LoveCraft 0.3.0 is new (above).
+- **Server scripts no longer need Python.** `scripts/create-owner`, `scripts/add-user` and `scripts/app-password`
+  (and `scripts/smoke-test`) run with only sh and curl. They ask, print and exit as before; passwords no longer
+  show in a command line while they run.
+
+### Fixes
+
+- **The server keeps everything on its data volume.** OxiCloud's temporary files (reading a photo's or video's
+  details, its translations) and Caddy's few files used to go to `/tmp` inside the container; they now go to
+  `/app/storage/.craftcloud/tmp` and `.craftcloud/caddy` on the `storage` volume, and `tmp/` is emptied on every
+  start. The image now declares `/app/storage` a volume, so a `docker run` without `-v` still keeps the files
+  in a Docker volume instead of the container's own layer, which `docker rm` deletes. With `compose.yaml` your
+  files were always on the volume, and nothing needs doing when you update.
+- **A file deleted in the cloud is kept in this computer's `.craftcloud/trash/` too.** Before, a two-way sync
+  removed it from the local folder for good (the cloud's trash still had it); now it goes into `.craftcloud/trash/`
+  in your CraftCloud folder, as it already did under download only, and a file you saved after the sync looked is
+  never removed at all. Nothing needs care when updating: what the sync
+  skips, what it plans and what it sends to the cloud are unchanged, so devices need not be upgraded together.
 - **A move the server can't do right now is tried again, never rebuilt as a copy.** When the cloud answers the
   move of a renamed or moved folder with "not now" (any 5xx but 501, 423 Locked, 429, or no answer at all), the
   client leaves the folder as it is and asks again on the next pass. Until then nothing under its old or its new
@@ -113,49 +149,40 @@
   waits instead of copying. Nothing needs care when updating, and devices need not be upgraded together: what the
   sync skips and how a plan is decided are unchanged, the new client only writes nothing while such a move waits,
   and an earlier client beside it does what it always did, which every version syncs as an ordinary change.
-- **Nextcloud.** `craftcloud login cloud.example.org --kind nextcloud` signs in to a Nextcloud through the browser
-  the way its own clients do (an app password is made for this computer; your account password never reaches CraftCloud; `--user NAME` takes an app password you made
-  in Settings › Security instead), and the sync uses Nextcloud's own trash and versions once the check on connect
-  has confirmed them: a delete lands in Nextcloud's trash bin, `trash ls|restore` and `versions` work on them, and
-  `trash rm|empty` delete from it for good on your command (the sync and the check on connect never do). Nextcloud
-  reuses a file's version tag when it is overwritten within the same second as the write before it, so every
-  upload carries its checksum and is read back; a write by someone else in that second is kept as a conflict copy,
-  never overwritten. `logout` deletes the app password on the server. **A new kind of server: upgrade all devices
-  together.** Every device that syncs an account on a Nextcloud must run this version or later: no earlier
-  CraftCloud can sync with one (a generic WebDAV sign-in to a Nextcloud, made with an earlier test build,
-  keeps its client trash in `.craftcloud/trash/`; sign in again with `--kind nextcloud`).
+- **A folder move that keeps failing is never given up, and says so.** A folder whose move the server can't do
+  (below) is asked for again for as long as it takes; it is never copied instead and never dropped. After the first
+  failed try the activity list says so; after the third the window ("A folder move is waiting", with a "Try again"
+  button), the tray icon (the amber "waiting" look) and a notification say it; after the fifth a last notification
+  follows, and the tries go on without another one. Tries one to three come one a pass; the fourth waits 2 minutes,
+  the fifth and every later one 5 minutes ("Sync now", "Try again" and `craftcloud sync` ask at once). `craftcloud
+  status --json` lists such folders as `waiting_moves` with their `attempts`. A move that succeeds clears the count.
+  Nothing needs care when updating: only this client's own retries and messages change.
 - **`craftcloud versions … restore` never overwrites a newer file.** The restore now writes the kept version only if
   the file is still the one it saw; a change made meanwhile (another device, a Craft app) is kept and the restore
   says so (exit code 5). The web's restore already worked this way. Nothing else needs care when updating: the
   sync's decisions don't change.
-- **Other WebDAV servers.** The command line can sign in to any other WebDAV server
-  (`craftcloud login <WebDAV address> --kind webdav --user NAME`, with an app or WebDAV password) and sync with it,
-  keeping its own trash and versions in `.craftcloud/` there; the check on connect decides two-way or download
-  only. On such a server the client trash and version commands work too (`craftcloud trash ls|restore|rm|empty`,
-  `craftcloud versions`), the client trash keeps an entry 30 days (by the server's clock; only `trash empty` clears
-  it sooner), the check re-runs by itself when it is more than a day old or the server's version string changed, and
-  the sync drops to download only (and says so) if the server ever replaces a file it was told to leave alone.
-  CraftCloud's own server syncs exactly as before. The 30-day trash sweep and the drop to download only are rules only this version's
-  clients follow; that is fine, because no earlier CraftCloud can sync with such a server at all (below).
-  **A new kind of server: upgrade all devices together.** Every device that syncs an
-  account on another WebDAV server must run this version or later: no earlier CraftCloud can sync with such a
-  server, so none can undo its plan, and from now on any change to how a server kind is decided or what it skips
-  gets its own line here, as for CraftCloud's server.
-- **A folder another sync program syncs is refused.** The desktop client, `craftcloud daemon` and `sync --once` no
-  longer sync a folder that holds another sync client's database (`.sync_*.db`, `.owncloudsync.log` or
-  `.csync_journal.db`, Nextcloud's or ownCloud's desktop client): two sync engines on one folder fight over it.
-  Choose another folder. Nothing else needs care when updating.
-- **`craftcloud status --json` says the sync `mode`** (`two_way` on a CraftCloud server), `sync --once --json` too,
-  and a new exit code 10 (kind `unsupported`) means "not available on this server". Existing codes and fields keep
-  their meaning.
-- **`craftcloud server check`** prints what the server guarantees the sync, each check in plain words, and the sync
-  mode that allows. On a CraftCloud server it reports the known capabilities (two-way) and writes nothing to the
-  server. Nothing needs care when updating.
+- **`craftcloud save --if-match` compares the tag exactly.** A weak tag (`W/"…"`) no longer matches the strong
+  one the server lists (exit code 5, nothing written); with or without quotes still works. `save --force` over a
+  file the server lists without a version tag is now refused with code 5 before anything is written or kept.
+- **Download only: files deleted here no longer wait as a mass delete.** On a server the client syncs downwards
+  only, a delete made on this computer never reaches the cloud, so the client no longer stops to ask about many
+  of them: the files come down again on the next pass. Many files deleted in the cloud still wait for you, as
+  before. Nothing needs care when updating: this changes what one client asks, not what reaches the cloud, so
+  devices need not be upgraded together.
+- **A download a virus scanner holds for a moment is no longer thrown away** (mostly Windows): putting it in
+  place is tried again for a moment, and a file you save meanwhile is never overwritten. The client's own state
+  and settings files are now flushed to disk before they replace the old ones, so a crash or power cut can't
+  leave a half-written one. Nothing needs care when updating: what the sync skips and how it decides are
+  unchanged.
 - **Web: the right version before the server answers.** A page drawn before the server's settings arrived showed
   version 0.1.0; it now shows the version it was built as.
-- **Server scripts no longer need Python.** `scripts/create-owner`, `scripts/add-user` and `scripts/app-password`
-  (and `scripts/smoke-test`) run with only sh and curl. They ask, print and exit as before; passwords no longer
-  show in a command line while they run.
+
+### For people building CraftCloud
+
+- **An app's web build may carry another name than its id.** `release_name` in `apps.toml` names the release
+  file, `<release_name>-web-<version>.zip` (LoveCraft's is `lovecraft-web-…`, its id `prosecraft-rs`);
+  `cargo xtask bump-apps` looks for it and the manifest check refuses an `asset` that doesn't match it. Without
+  it the id is used, as before.
 
 ## 0.2.0
 

@@ -1,16 +1,11 @@
 # CraftCloud roadmap
 
-**Stage: early alpha** · version 0.2.0 (share links and version history on the web, the Windows fixes, server hardening)
+**Stage: early alpha** · version 0.3.0 (sync with Nextcloud, ownCloud, OpenCloud and other WebDAV servers, colour themes, the web Apps menu, the update note)
 
-> **Last reviewed:** 2026-11-14 · **Last updated:** 2026-11-30 · **Change:** minor (M9 done for 0.3.0: other WebDAV
-> servers, Nextcloud, ownCloud and OpenCloud sync with nothing to switch on, the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`
-> opt-in gone; the desktop client says when a new version is out; version 0.2.0; the web header's Apps menu for the Craft web apps, for 0.3.0; M9 moves to
-> 0.3.0; M9 pull requests 1 to 10, the sync engine behind a storage trait, sync modes, the check on connect with `craftcloud server check`, the generic WebDAV driver, the client trash's retention, the Nextcloud, ownCloud and OpenCloud profiles, the trash and version commands and the runtime watch, and the desktop's choice of server with what the check found); on Linux the tray counts as up only while a tray
-> host is on the bus, so closing the window on stock GNOME quits instead of leaving an invisible client; a start at
-> login stays in the tray on Windows and X11, and opens the window where there is no tray; an offline desktop window waits before asking who is signed in again; the
-> release checklist and the Release workflow check the Craft web app pins; an idle window uses next to no CPU; trace
-> logs leave out HTTP bodies and headers; a cloud file listed without an ETag is never trashed; the server scripts
-> need only sh and curl, no Python; start at login from the Flatpak, through the Background portal)
+> **Last reviewed:** 2026-11-14 · **Last updated:** 2026-12-15 · **Change:** minor (version 0.3.0: sync with
+> Nextcloud, ownCloud, OpenCloud (download only) and other WebDAV servers with nothing to switch on (M9), seven
+> colour themes, the web header's Apps menu, the desktop client's update note, the Craft web apps at their latest
+> releases, and the server's temporary files on the data volume)
 
 CraftCloud is a self-hosted cloud for the Craft apps: the unmodified OxiCloud server in a Docker image, CraftCloud's
 own web frontend (Rust, egui, WebAssembly), a desktop sync client with a command line, and a small admin service.
@@ -19,7 +14,7 @@ This page is the summary: where each part stands, the milestones, what comes nex
 
 **Why early alpha:** the server image, the sync client, the web frontend and the command line all work end to end
 against OxiCloud 0.10.0, and the sync has been through a round of testers' reports (T-001 to T-064). 0.1.0 (2026-11-14) was
-the first release and 0.2.0 is the latest; the desktop packages are new, and the desktop builds are unsigned. Keep a
+the first release and 0.3.0 is the latest; the desktop packages are new, and the desktop builds are unsigned. Keep a
 backup of anything you sync with it.
 
 ## By area
@@ -53,7 +48,7 @@ backup of anything you sync with it.
 | M1 Sync client | Device sign-in, a two-way sync folder with guarded writes, versions and conflict copies, tray | Done; hardening continues from testers' reports |
 | M2 Web frontend | Setup, sign-in, device approval, home, the file browser, admin, single sign-on, share links | Done |
 | M3 Command line and integration | `craftcloud <command>` for files, sync, sharing, versions and admin; the contract the Craft apps and the launcher can use | Done; the command line prints in Windows terminals too (tried on Windows 11; Ctrl+C there is unconfirmed) |
-| M4 First release | Published images, a tagged desktop release, release notes | Done: 0.1.0 on 2026-11-14, then 0.1.1 and 0.2.0 |
+| M4 First release | Published images, a tagged desktop release, release notes | Done: 0.1.0 on 2026-11-14, then 0.1.1, 0.2.0 and 0.3.0 |
 | M5 Craft web apps in the browser | Open a cloud file in its Craft web app from the web file browser and save it back (`craft-web-host`, the shim for the others) | Serving and gating done; the Apps menu in the web header opens an app in a new tab (0.3.0); the editor page and the shim not built |
 | M6 Files on demand | Placeholders that download when opened (Windows, Linux, macOS) | Design only |
 | M7 Signed desktop builds | Signed and notarized macOS builds, signed Windows builds | Not started; v1 is unsigned |
@@ -126,6 +121,8 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 
 ## Progress log
 
+- 2026-12-15: Version 0.3.0: the version in `Cargo.toml`, RELEASE-NOTES' 0.3.0 section (in the layout of 0.2.0's,
+  with "When updating" first), and the README, STATUS and roadmap naming 0.3.0 as the current release.
 - 2026-12-15: Apps: the Craft web builds at their latest releases (step 1 of RELEASING.md for 0.3.0): WordCraft
   0.21.0, PdfCraft 0.23.2, FigCraft 0.20.0, FilmCraft 0.21.1, LightCraft 0.23.0, VectorCraft 0.25.3, PhotoCraft
   0.24.6, TextureCraft 0.7.3 and MaterialCraft 0.5.0. GridCraft, DeckCraft, CADCraft, EffectCraft and DesignCraft
@@ -188,7 +185,9 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
   (same behaviour). UPSTREAM.md D1 says which workflows stay CraftCloud's own and why.
 - 2026-11-26: CI: `ci.yml`'s `gate` and `web` jobs call craft-common-actions' shared `gate.yml`, pinned to a
   commit, instead of writing the gate out: `cargo xtask ci` with the lockfile check, and the Trunk web build with a
-  cache of its own. `live` and `deny` stay CraftCloud's own and unchanged. The reason for writing the gate out
+  cache of its own. `live` and `deny` stay CraftCloud's own; `live` keeps a dependency cache of its own, which
+  only pushes to `main` save and `other-servers` only restores (the first run after GitHub evicts it builds cold).
+  The reason for writing the gate out
   (StepSecurity's actions needed a paid plan in a private repository) went when the repository became public. The
   checks are now named `gate / gate (ubuntu-24.04)` and `web / gate (ubuntu-24.04)`. UPSTREAM.md D1 says which
   workflows stay CraftCloud's own and why.
@@ -946,3 +945,4 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 | 2026-11-26 | minor | M9 pull request 10: the desktop's choice of server and what the check found, behind the opt-in; CraftCloud's own server as before. |
 | 2026-11-29 | minor | M8: the server image built by Nix from the same parts as the NixOS services, as a trial beside the Dockerfile. |
 | 2026-11-30 | minor | M9 done for 0.3.0: the `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in is gone; other WebDAV servers, Nextcloud, ownCloud and OpenCloud sync with nothing to switch on. |
+| 2026-12-15 | minor | Version 0.3.0. |

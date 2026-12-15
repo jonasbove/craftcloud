@@ -102,7 +102,7 @@ TextRun |  | Settings | 122,50 95x28
 GenericContainer |  |  | 
 GenericContainer |  |  | 
 GenericContainer |  |  | 
-Label |  | CRAFTCLOUD 0.2.0 | 122,83 130x14
+Label |  | CRAFTCLOUD 0.3.0 | 122,83 130x14
 GenericContainer |  |  | 
 Label |  | · | 262,83 7x14
 Label |  | STUDIO | 279,83 48x14
@@ -181,7 +181,7 @@ Label |  | ABOUT | 499,421 382x14
 GenericContainer |  |  | 
 GenericContainer |  |  | 
 GenericContainer |  |  | 
-Label |  | CRAFTCLOUD 0.2.0 | 499,450 130x14
+Label |  | CRAFTCLOUD 0.3.0 | 499,450 130x14
 GenericContainer |  |  | 
 Label |  | · | 639,450 7x14
 Label |  | LINUX X86_64 | 656,450 97x14
