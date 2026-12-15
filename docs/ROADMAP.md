@@ -126,6 +126,10 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 
 ## Progress log
 
+- 2026-12-15: Apps: the Craft web builds at their latest releases (step 1 of RELEASING.md for 0.3.0): WordCraft
+  0.21.0, PdfCraft 0.23.2, FigCraft 0.20.0, FilmCraft 0.21.1, LightCraft 0.23.0, VectorCraft 0.25.3, PhotoCraft
+  0.24.6, TextureCraft 0.7.3 and MaterialCraft 0.5.0. GridCraft, DeckCraft, CADCraft, EffectCraft and DesignCraft
+  have no web build in their recent releases and keep their pins; SoundCraft and LoveCraft were up to date.
 - 2026-12-15: Server image: everything the server writes is on the data volume. OxiCloud's temporary files
   (`OXICLOUD_TEMP_DIR`, `TMPDIR`) go to `/app/storage/.craftcloud/tmp`, emptied on every start, and Caddy's to
   `.craftcloud/caddy`, not `/tmp` in the container; the image declares `VOLUME /app/storage`. `scripts/smoke-test`
