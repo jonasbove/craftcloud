@@ -126,6 +126,10 @@ In the order planned so far; detail in [STATUS.md](STATUS.md#known-limits) and t
 
 ## Progress log
 
+- 2026-12-15: Server image: everything the server writes is on the data volume. OxiCloud's temporary files
+  (`OXICLOUD_TEMP_DIR`, `TMPDIR`) go to `/app/storage/.craftcloud/tmp`, emptied on every start, and Caddy's to
+  `.craftcloud/caddy`, not `/tmp` in the container; the image declares `VOLUME /app/storage`. `scripts/smoke-test`
+  checks all three.
 - 2026-11-30: Sync (M9, done for 0.3.0): other WebDAV servers, Nextcloud, ownCloud and OpenCloud (download only)
   sync with nothing to switch on. The `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` opt-in is gone, as
   [WEBDAV-STORAGE.md](WEBDAV-STORAGE.md) § 14 and § 16 planned: `crates/native/src/experimental.rs` (the variable,

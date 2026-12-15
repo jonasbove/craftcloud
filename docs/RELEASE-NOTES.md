@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The server keeps everything on its data volume.** OxiCloud's temporary files (reading a photo's or video's
+  details, its translations) and Caddy's few files used to go to `/tmp` inside the container; they now go to
+  `/app/storage/.craftcloud/tmp` and `.craftcloud/caddy` on the `storage` volume, and `tmp/` is emptied on every
+  start. The image now declares `/app/storage` a volume, so a `docker run` without `-v` still keeps the files
+  in a Docker volume instead of the container's own layer, which `docker rm` deletes. With `compose.yaml` your
+  files were always on the volume, and nothing needs doing when you update.
 - **CraftCloud syncs with Nextcloud, ownCloud, OpenCloud (download only) and other WebDAV servers.** Nothing needs
   switching on any more: the environment variable `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1` the test builds asked for is
   gone, and setting it changes nothing. The command line offers `craftcloud login SERVER --kind

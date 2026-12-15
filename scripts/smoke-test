@@ -58,6 +58,9 @@ header() { # url, header-name → value (body discarded)
 expect() { # actual, expected
     [ "$1" = "$2" ] || { echo "got '$1', want '$2'"; return 1; }
 }
+has() { # actual, wanted part
+    case "$1" in *"$2"*) ;; *) echo "got '$1', want it to hold '$2'"; return 1 ;; esac
+}
 status() { curl -sS -o /dev/null -w '%{http_code}' "$1"; }
 
 check "CraftCloud frontend at /" sh -c "curl -fsS '$BASE/' | grep -q 'craftcloud_canvas'"
@@ -150,6 +153,13 @@ else
     check "other apps stay" expect "$(status "$BASE/apps/wordcraft/index.html")" 200
     check "config lists only enabled apps" sh -c "curl -fsS '$BASE/craftcloud/config.json' | grep -q wordcraft && ! curl -fsS '$BASE/craftcloud/config.json' | grep -q effectcraft"
 fi
+
+# Everything the server keeps, scratch included, is on the data volume, never in the container's own layer.
+check "the image declares /app/storage a volume" has "$(docker image inspect -f '{{json .Config.Volumes}}' "$IMAGE")" '"/app/storage"'
+# Only that one variable is read: OxiCloud's environment also holds the database password.
+oxicloud_temp="$(compose exec -T -u oxicloud craftcloud sh -c 'tr "\0" "\n" < /proc/$(pidof oxicloud)/environ | grep "^OXICLOUD_TEMP_DIR="' 2>/dev/null)" || true
+check "OxiCloud's temporary files go to the volume" expect "$oxicloud_temp" "OXICLOUD_TEMP_DIR=/app/storage/.craftcloud/tmp"
+check "nothing in the container's /tmp" expect "$(compose exec -T -u 0 craftcloud ls -A /tmp 2>&1)" ""
 
 if [ "$fail" = 0 ]; then echo "all checks passed"; else echo "some checks failed"; fi
 exit "$fail"

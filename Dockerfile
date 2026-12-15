@@ -126,6 +126,10 @@ COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/craftcloud-entrypoint
 ENV CRAFTCLOUD_PORT=8086 \
     CRAFTCLOUD_VERSION=${CRAFTCLOUD_VERSION}
 
+# Everything the server keeps is here: files, settings and scratch. A `docker run` without `-v` still gets a
+# volume (an anonymous one) rather than the container's own layer, which `docker rm` throws away.
+VOLUME /app/storage
+
 EXPOSE 8086
 
 # /ready checks OxiCloud and its database, through Caddy.
