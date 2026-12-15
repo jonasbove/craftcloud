@@ -980,6 +980,13 @@ fn host_of(url: &ServerUrl) -> String {
     s.trim_end_matches('/').to_owned()
 }
 
+/// The system and processor the sign-in sheet and Settings › About name (`linux`, `x86_64`). The
+/// crate's own tests draw every screen as Linux on x86_64, so the saved screens
+/// (`tests/golden/desktop-screens/`) are the same on every machine that runs them.
+fn platform() -> (&'static str, &'static str) {
+    if cfg!(test) { ("linux", "x86_64") } else { (std::env::consts::OS, std::env::consts::ARCH) }
+}
+
 /// "just now", "2 min ago", "3 h ago", "2 days ago".
 fn ago(seconds: i64) -> String {
     match seconds.max(0) {

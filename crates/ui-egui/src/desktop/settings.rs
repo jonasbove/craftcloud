@@ -187,7 +187,8 @@ fn theme_picker(ui: &mut Ui, current: &str) -> Option<String> {
 fn about_panel(ui: &mut Ui, new_version: Option<&NewVersion>, picks: &mut Picks) {
     let t = Look::get(ui.ctx());
     chrome::panel(ui, "About", |ui| {
-        let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+        let (os, arch) = super::platform();
+        let platform = format!("{os} {arch}");
         chrome::meta(ui, &[&format!("CraftCloud {}", env!("CARGO_PKG_VERSION")), &platform, "MIT or Apache-2.0"]);
         if let Some(new) = new_version {
             ui.add_space(6.0);
