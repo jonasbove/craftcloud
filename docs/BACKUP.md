@@ -5,7 +5,7 @@ A CraftCloud server keeps everything in two places, and a backup needs **both, t
 | What | Where (Docker Compose) | Where (NixOS module) |
 |---|---|---|
 | The database: accounts, folders, file names, shares, trash, versions' records | the `pg_data` volume (PostgreSQL) | NixOS's PostgreSQL, database `craftcloud` |
-| The file contents and CraftCloud's settings (`.craftcloud/settings.env`) | the `storage` volume (`/app/storage`) | `services.craftcloud.dataDir` (default `/var/lib/craftcloud`) |
+| The file contents and CraftCloud's settings (`.craftcloud/settings.env`; `.craftcloud/tmp/` is scratch, emptied on every start) | the `storage` volume (`/app/storage`) | `services.craftcloud.dataDir` (default `/var/lib/craftcloud`) |
 
 Keep your `.env` (or the NixOS environment file) with the backup too: it holds the database password, and without
 the matching settings a restored server won't start the same way.

@@ -62,6 +62,13 @@ if [ ! -f "$CRAFTCLOUD_STATE_DIR/settings.env" ]; then
     mkdir -p "$CRAFTCLOUD_STATE_DIR"
     printf '# CraftCloud server settings, written by Admin › Server. Edit only while the server is stopped.\nCRAFTCLOUD_WEB_APPS=%s\nCRAFTCLOUD_DISABLED_APPS=\n' "$seed" > "$CRAFTCLOUD_STATE_DIR/settings.env"
 fi
+# Scratch files stay on the data volume too, never in the container's /tmp: OxiCloud's temporary files
+# (photo and video metadata, its translations: OXICLOUD_TEMP_DIR and TMPDIR) and Caddy's few files.
+# Nothing in tmp/ outlives a run, so it starts empty on every start.
+scratch="$CRAFTCLOUD_STATE_DIR/tmp"
+rm -rf "$scratch"
+mkdir -p "$scratch" "$CRAFTCLOUD_STATE_DIR/caddy"
+export TMPDIR="$scratch" OXICLOUD_TEMP_DIR="$scratch"
 if [ "$(id -u)" -eq 0 ]; then
     chown -R oxicloud:oxicloud "$CRAFTCLOUD_STATE_DIR"
 fi
@@ -78,8 +85,8 @@ esac
 export CRAFTCLOUD_HSTS
 export CRAFTCLOUD_PORT CRAFTCLOUD_VERSION="${CRAFTCLOUD_VERSION:-dev}"
 
-# Caddy keeps nothing on disk (no TLS, no admin API); point its dirs at /tmp anyway.
-export XDG_DATA_HOME=/tmp/caddy-data XDG_CONFIG_HOME=/tmp/caddy-config
+# Caddy keeps almost nothing (no TLS, no admin API): an instance id and its locks, on the volume.
+export XDG_DATA_HOME="$CRAFTCLOUD_STATE_DIR/caddy/data" XDG_CONFIG_HOME="$CRAFTCLOUD_STATE_DIR/caddy/config"
 
 /usr/local/bin/entrypoint.sh oxicloud &
 oxi_pid=$!
