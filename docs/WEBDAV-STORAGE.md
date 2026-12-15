@@ -1085,9 +1085,8 @@ As built (pull request 9, § 14's row 9; `.github/workflows/ci.yml`):
   plus the code every request to these servers goes through. When the files can't be read it runs.
 - **Nightly** (03:17 UTC) the workflow runs `other-servers` only; the other jobs skip a scheduled run and are
   otherwise as they were. By hand (`gh workflow run ci.yml`) everything runs.
-- **The old opt-in** (`CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, § 16) is still set in that job's environment and
-  nowhere else in the workflows; nothing reads it since 0.3.0 lifted it, and taking it out is a CI change of its
-  own.
+- **The old opt-in** (`CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, § 16) is set nowhere in the workflows since 0.3.0
+  lifted it.
 - **Until the profiles land** (rows 6 to 8) every entry runs the generic driver, as pull request 5's suite
   does. The matrix needs no change when they land: the entries name the kinds already, and the suite picks what
   it checks by kind.

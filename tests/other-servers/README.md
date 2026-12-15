@@ -108,9 +108,8 @@ stays, as it would for a person.
 
 The `other-servers` job of `.github/workflows/ci.yml` runs both suites against each service above, one matrix
 entry per service: it starts only that service from this compose file with a random password made in the job,
-waits for the test account's WebDAV folder to list, and runs `cli_live` and `live` with the variables above
-(it still sets the old `CRAFTCLOUD_EXPERIMENTAL_WEBDAV=1`, which nothing reads since 0.3.0). It runs on pull requests and pushes that touch the sync,
-the storage drivers, the live tests, this folder or the workflow, every night, and by hand
+waits for the test account's WebDAV folder to list, and runs `cli_live` and `live` with the variables above. It
+runs on pull requests and pushes that touch the sync, the storage drivers, the live tests, this folder or the workflow, every night, and by hand
 (`gh workflow run ci.yml`). A change to a service here (a new image digest, another port) is tried by that job on
 its own pull request; a new service needs a matrix entry there.
 
