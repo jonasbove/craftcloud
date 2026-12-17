@@ -146,7 +146,7 @@ impl<H: DesktopHost> DesktopApp<H> {
                 ui.add_space(4.0);
                 desk::busy_meter(ui);
                 ui.add_space(10.0);
-                chrome::meta(ui, &[&format!("This device: {device}"), std::env::consts::OS, "Rename later in Settings"]);
+                chrome::meta(ui, &[&format!("This device: {device}"), super::platform().0, "Rename later in Settings"]);
                 if let Some(e) = &self.error {
                     error_text(ui, e);
                 }
